@@ -70,6 +70,7 @@ Estas são as proteções em vigor e o motivo de cada uma.
   - só pode **gravar os roteiros da fila e o palco 3D** (`cenas/*.3d.js`, que roda isolado no Chromium). Um `.py` em `cenas/` viraria código rodando no PC, por isso fica proibido desde a auditoria de 2026-11-12;
   - só roda `palco-testar` e `roteiro-auditar` com o Python do projeto, não qualquer Python;
   - sem `acceptEdits`: o resto é negado.
+- No motor de ilustração próprio (`darkops/ilustrador.py`, 2026-11-18), o Claude roda **sem nenhuma ferramenta** e só responde a composição em JSON. O Python valida cada campo (peças que existem, números limitados, materiais conhecidos, caminho SVG só com comandos de desenho), monta o SVG e grava `cenas/<slug>.ilustra.json`. Antes do Chromium, `limpar_svg` tira `<script>`, `foreignObject`, `<image>`, `<a>`, `animate`, atributos `on*`, `href` que não seja `#id`, `url()` externo e `@import`, e recusa `ENTITY`; o Chromium desenha com a rede bloqueada.
 - Toda chamada leva:
   - `--tools` com só as ferramentas da tarefa (sem isso, ler arquivos fica livre no modo `-p`);
   - `--disallowedTools` para `.env`, `credenciais/` e `dados/`;

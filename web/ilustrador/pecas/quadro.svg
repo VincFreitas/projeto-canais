@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180">
+  <rect class="a" x="0" y="0" width="240" height="180" rx="4"/>
+  <rect class="b" x="18" y="18" width="204" height="144"/>
+  <path class="c n" d="M18 162 L18 120 Q70 80 120 112 Q170 86 222 118 L222 162 Z"/>
+  <circle class="amarelo n" cx="170" cy="58" r="16"/>
+  <rect class="ln" x="18" y="18" width="204" height="144"/>
+</svg>

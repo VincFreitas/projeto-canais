@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110">
+  <path class="a" d="M10 55 Q60 0 130 30 L190 6 L176 55 L190 104 L130 80 Q60 110 10 55 Z"/>
+  <circle class="vd" cx="46" cy="46" r="6"/>
+  <path class="sh n" d="M30 70 Q80 96 130 80 L120 70 Q70 86 30 70 Z"/>
+  <polyline class="ln" points="80,26 90,55 80,84"/>
+</svg>

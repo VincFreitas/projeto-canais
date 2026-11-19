@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+  <polygon class="a" points="420,90 600,360 240,360"/>
+  <polygon class="a" points="240,0 480,360 0,360"/>
+  <polygon class="sh n" points="240,0 480,360 260,360 250,120"/>
+  <polygon class="b" points="240,0 290,76 262,66 240,90 214,64 192,76"/>
+</svg>

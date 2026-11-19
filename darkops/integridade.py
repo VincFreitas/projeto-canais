@@ -161,7 +161,8 @@ def _programas() -> dict[str, Path]:
             achados[f"{nome} (HyperFrames)"] = hyperframes.PASTA / "bin" / sistema.exe(nome)
     except ImportError:
         pass
-    achados["desenho no PC (sd.cpp)"] = config.MODELOS / "sd" / sistema.exe("sd-cli")
+    # o Z-Image é opção desligada desde 2026-11-18, mas um sd-cli que ficou no disco continua conferido
+    achados["Z-Image opcional (sd.cpp)"] = config.MODELOS / "sd" / sistema.exe("sd-cli")
     for chrome in sorted(apps.PLAYWRIGHT.glob("chromium*/chrome-*/" + sistema.exe("chrome")))[-1:] + \
             sorted(apps.PLAYWRIGHT.glob("chromium_headless_shell*/chrome-*/" + sistema.exe("headless_shell")))[-1:]:
         achados[f"Chromium ({chrome.parts[-3]})"] = chrome

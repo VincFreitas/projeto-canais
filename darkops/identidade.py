@@ -117,11 +117,19 @@ def _caber(texto: str, altura: int, largura_max: int, cor, contorno) -> Image.Im
 
 
 def _fundo_capa(p: Perfil, destino: Path) -> Image.Image:
-    """Fundo da capa desenhado no PC (sd.cpp + Z-Image-Turbo) a partir do nicho; sem o gerador, um céu pixel."""
+    """Fundo da capa: panorama do tema desenhado pelo motor de ilustração próprio (ilustrador.py), no traço do canal
+    (pixel na Pulga). O Z-Image fica como opção desligada ("imagem_motor": "zimage"); sem desenho, um céu pixel."""
+    from . import ilustrador
+    from .visuais import motor_imagem
+    zimage = motor_imagem(ilustrador.traco(p.dados, None, 0, p.id)) == "zimage"
+    if not zimage:
+        feito = ilustrador.fundo_capa(p, destino.with_name("fundo-capa-proprio.png"))
+        if feito is not None:
+            return ImageOps.fit(Image.open(feito).convert("RGB"), (320, 180), Image.Resampling.BOX)
     sd = config.MODELOS / "sd" / ("sd-cli.exe" if os.name == "nt" else "sd-cli")
     pesos = [config.MODELOS / n for n in ("z_image_turbo-Q4_K.gguf", "ae.safetensors",
                                           "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")]
-    if sd.exists() and all(x.exists() for x in pesos):
+    if zimage and sd.exists() and all(x.exists() for x in pesos):
         if not destino.exists():
             nicho = p.dados.get("nicho") or "curiosities"
             from .aparencia import PULGA, cores
@@ -188,17 +196,7 @@ def gerar(p: Perfil, textos: dict | None = None) -> dict:
     foto.resize((150, 150), Image.NEAREST).save(m / "marca-dagua.png", pnginfo=metadados_png())
 
     # capa: montada em 640x360 (grade de 4 px) e ampliada para 2560x1440
-    capa = _fundo_capa(p, m / "fundo-capa.png").quantize(32, method=Image.Quantize.MEDIANCUT) \
-        .convert("RGBA").resize((640, 360), Image.NEAREST)
-    sw, sh = SEGURA[0] // GRADE, SEGURA[1] // GRADE
-    sx, sy = (640 - sw) // 2, (360 - sh) // 2
-    capa.alpha_composite(Image.new("RGBA", (sw, sh), (20, 20, 50, 150)), (sx, sy))
-    capa.alpha_composite(_mascote(p, 90, 2), (sx + 10, (360 - 90) // 2))
-    tx_x = sx + 108
-    titulo = _caber(tx["titulo_capa"], 28, sx + sw - tx_x - 8, principal + (255,), ESCURO + (255,))
-    sub = _caber(tx["subtitulo_capa"], 10, sx + sw - tx_x - 8, (255, 255, 255, 255), ESCURO + (255,))
-    capa.alpha_composite(titulo, (tx_x, 180 - titulo.height + 2))
-    capa.alpha_composite(sub, (tx_x, 190))
+    capa = montar_capa(p, _fundo_capa(p, m / "fundo-capa.png"), tx, principal)
     capa.resize(CAPA, Image.NEAREST).convert("RGB").save(m / "capa-youtube.png", pnginfo=metadados_png())
 
     # versões leves (PNG com paleta) que a skill leva para a página das contas
@@ -208,6 +206,21 @@ def gerar(p: Perfil, textos: dict | None = None) -> dict:
             .save(m / f"{nome}-pequena.png", optimize=True, pnginfo=metadados_png())
     novo = _salvar_estado(p, gerada=date.today().isoformat(), aprovada=False, aprovada_por="", aplicada={}, estilo="pixel")
     return {"pasta": str(m), "textos": tx, "estado": novo}
+
+
+def montar_capa(p: Perfil, fundo: Image.Image, tx: dict, principal: tuple) -> Image.Image:
+    """A capa em 640x360 (grade de 4 px): fundo, faixa da área segura, mascote ou foto do canal e os textos."""
+    capa = fundo.quantize(32, method=Image.Quantize.MEDIANCUT).convert("RGBA").resize((640, 360), Image.NEAREST)
+    sw, sh = SEGURA[0] // GRADE, SEGURA[1] // GRADE
+    sx, sy = (640 - sw) // 2, (360 - sh) // 2
+    capa.alpha_composite(Image.new("RGBA", (sw, sh), (20, 20, 50, 150)), (sx, sy))
+    capa.alpha_composite(_mascote(p, 90, 2), (sx + 10, (360 - 90) // 2))
+    tx_x = sx + 108
+    titulo = _caber(tx["titulo_capa"], 28, sx + sw - tx_x - 8, principal + (255,), ESCURO + (255,))
+    sub = _caber(tx["subtitulo_capa"], 10, sx + sw - tx_x - 8, (255, 255, 255, 255), ESCURO + (255,))
+    capa.alpha_composite(titulo, (tx_x, 180 - titulo.height + 2))
+    capa.alpha_composite(sub, (tx_x, 190))
+    return capa
 
 
 def aprovar(p: Perfil, quem: str = "") -> dict:

@@ -71,6 +71,12 @@ def gerar_workflow(importar: bool = False) -> Path:
     texto = _preencher(MODELO.read_text(encoding="utf-8"))
     json.loads(texto)  # confere se continua JSON válido
     GERADO.write_text(texto, encoding="utf-8")
+
+
+def _ilustrador_pronto() -> bool:
+    """O motor de ilustração próprio só precisa do Chromium do projeto (o mesmo do palco 3D e da Prancha)."""
+    from .apps import PLAYWRIGHT
+    return any(PLAYWRIGHT.glob("chromium*"))
     print(f"workflow gerado: {GERADO}")
     if importar:
         n8n = _n8n_cmd()
@@ -178,9 +184,8 @@ def diagnostico() -> list[tuple[str, bool, str]]:
         ("App OAuth do Google (YouTube)", (config.RAIZ / "credenciais" / "client_secret.json").exists(),
          "Google Cloud: ative a YouTube Data API v3, crie um cliente OAuth 'App para computador' e baixe o JSON "
          "(o Estúdio pega sozinho da pasta Downloads, ou rode pegar-app-google)"),
-        ("Desenho local em pixel art (sd.cpp)", (config.MODELOS / "sd" / ("sd-cli.exe" if os.name == "nt" else "sd-cli")).exists()
-         and (config.MODELOS / "z_image_turbo-Q4_K.gguf").exists(),
-         "opcional: veja 'Estilo pixel art' em docs/roteiro.md; sem ele as cenas usam Pexels/Pixabay"),
+        ("Desenho próprio das cenas (motor de ilustração)", _ilustrador_pronto(),
+         "rode: python -m darkops instalar-apps (o Chromium do projeto desenha as cenas; nada de modelo para baixar)"),
         ("Pelo menos um perfil", bool(perfis), "crie no Estúdio: python -m darkops estudio"),
     ]
     for p in perfis:

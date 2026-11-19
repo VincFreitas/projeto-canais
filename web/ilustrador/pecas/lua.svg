@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <path class="a" d="M128 10 A92 92 0 1 0 190 140 A74 74 0 1 1 128 10 Z"/>
+  <circle class="sh n" cx="60" cy="110" r="12"/>
+  <circle class="sh n" cx="90" cy="160" r="8"/>
+</svg>

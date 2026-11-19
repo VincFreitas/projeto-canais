@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
+  <rect class="a" x="10" y="20" width="80" height="180" rx="10"/>
+  <rect class="b" x="10" y="120" width="80" height="80" rx="10"/>
+  <rect class="c" x="36" y="4" width="28" height="18" rx="4"/>
+  <rect class="hl n" x="20" y="30" width="10" height="160" rx="5"/>
+  <polyline class="ln" points="28,70 68,70"/>
+  <polyline class="ln" points="48,50 48,90"/>
+</svg>

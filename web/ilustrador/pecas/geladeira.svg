@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 440">
+  <rect class="a" x="10" y="10" width="200" height="420" rx="16"/>
+  <polyline class="ln" points="10,140 210,140"/>
+  <rect class="b" x="26" y="60" width="10" height="60" rx="5"/>
+  <rect class="b" x="26" y="162" width="10" height="110" rx="5"/>
+  <rect class="sh n" x="186" y="14" width="22" height="412" rx="8"/>
+  <rect class="hl n" x="48" y="24" width="10" height="100" rx="5"/>
+  <rect class="escuro n" x="30" y="430" width="30" height="10"/>
+</svg>

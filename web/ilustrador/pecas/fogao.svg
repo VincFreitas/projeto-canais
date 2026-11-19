@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 430">
+  <rect class="a" x="20" y="92" width="360" height="326" rx="10"/>
+  <path class="a" d="M34 40 H366 L392 96 H8 Z"/>
+  <path class="hl n" d="M40 44 H360 L372 62 H30 Z"/>
+  <ellipse class="b" cx="112" cy="56" rx="40" ry="8"/>
+  <ellipse class="b" cx="288" cy="56" rx="40" ry="8"/>
+  <ellipse class="b" cx="98" cy="80" rx="46" ry="10"/>
+  <ellipse class="b" cx="302" cy="80" rx="46" ry="10"/>
+  <ellipse class="c" cx="112" cy="54" rx="18" ry="3.6"/>
+  <ellipse class="c" cx="288" cy="54" rx="18" ry="3.6"/>
+  <ellipse class="c" cx="98" cy="78" rx="20.7" ry="4.5"/>
+  <ellipse class="c" cx="302" cy="78" rx="20.7" ry="4.5"/>
+  <polyline class="ln" points="60,56 164,56"/>
+  <polyline class="ln" points="236,56 340,56"/>
+  <polyline class="ln" points="44,80 152,80"/>
+  <polyline class="ln" points="248,80 356,80"/>
+  <rect class="a" x="20" y="96" width="360" height="46"/>
+  <circle class="b" cx="60" cy="119" r="13"/>
+  <circle class="b" cx="130" cy="119" r="13"/>
+  <circle class="b" cx="200" cy="119" r="13"/>
+  <circle class="b" cx="270" cy="119" r="13"/>
+  <circle class="b" cx="340" cy="119" r="13"/>
+  <polyline class="ln" points="60,109 60,119"/>
+  <polyline class="ln" points="130,109 130,119"/>
+  <polyline class="ln" points="200,109 200,119"/>
+  <polyline class="ln" points="270,109 270,119"/>
+  <polyline class="ln" points="340,109 340,119"/>
+  <rect class="c" x="52" y="158" width="296" height="14" rx="7"/>
+  <rect class="a" x="40" y="182" width="320" height="210" rx="8"/>
+  <rect class="vd" x="70" y="206" width="260" height="150" rx="6"/>
+  <path class="hl n" d="M84 216 L150 216 L106 344 L84 344 Z"/>
+  <rect class="sh n" x="352" y="96" width="28" height="322"/>
+  <rect class="b" x="34" y="418" width="40" height="12" rx="3"/>
+  <rect class="b" x="326" y="418" width="40" height="12" rx="3"/>
+</svg>

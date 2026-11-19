@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <circle class="a" cx="100" cy="100" r="94"/>
+  <path class="b" d="M40 50 Q70 30 96 46 Q110 70 86 86 Q70 110 50 96 Q30 80 40 50 Z"/>
+  <path class="b" d="M120 110 Q150 100 168 126 Q160 160 130 170 Q110 150 120 110 Z"/>
+  <path class="b" d="M130 30 Q150 26 160 44 Q140 52 130 30 Z"/>
+  <path class="sh n" d="M100 6 A94 94 0 0 1 100 194 A70 94 0 0 0 100 6 Z"/>
+  <circle class="hl n" cx="64" cy="56" r="16"/>
+</svg>

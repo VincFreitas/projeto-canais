@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200">
+  <path class="a" d="M10 120 V90 A80 80 0 0 1 170 90 V120 H120 V90 A30 30 0 0 0 60 90 V120 Z"/>
+  <rect class="b" x="10" y="120" width="50" height="70" rx="4"/>
+  <rect class="b" x="120" y="120" width="50" height="70" rx="4"/>
+  <path class="hl n" d="M24 90 A66 66 0 0 1 60 34 Q40 60 36 92 Z"/>
+</svg>

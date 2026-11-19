@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150">
+  <path class="a" d="M34 34 H266 V112 Q266 142 236 142 H64 Q34 142 34 112 Z"/>
+  <ellipse class="a" cx="150" cy="34" rx="120" ry="12"/>
+  <ellipse class="sh n" cx="150" cy="34" rx="108" ry="8"/>
+  <rect class="b" x="0" y="44" width="38" height="14" rx="7"/>
+  <rect class="b" x="262" y="44" width="38" height="14" rx="7"/>
+  <rect class="hl n" x="52" y="52" width="12" height="76" rx="6"/>
+  <path class="sh n" d="M240 46 H266 V112 Q266 142 236 142 H226 Q246 126 246 100 Z"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <polygon class="ac n" points="236,120 195.1,131.9 195.1,108.1"/>
+  <polygon class="ac n" points="220.5,178 179.1,167.8 191,147.2"/>
+  <polygon class="ac n" points="178,220.5 147.2,191 167.8,179.1"/>
+  <polygon class="ac n" points="120,236 108.1,195.1 131.9,195.1"/>
+  <polygon class="ac n" points="62,220.5 72.2,179.1 92.8,191"/>
+  <polygon class="ac n" points="19.5,178 49,147.2 60.9,167.8"/>
+  <polygon class="ac n" points="4,120 44.9,108.1 44.9,131.9"/>
+  <polygon class="ac n" points="19.5,62 60.9,72.2 49,92.8"/>
+  <polygon class="ac n" points="62,19.5 92.8,49 72.2,60.9"/>
+  <polygon class="ac n" points="120,4 131.9,44.9 108.1,44.9"/>
+  <polygon class="ac n" points="178,19.5 167.8,60.9 147.2,49"/>
+  <polygon class="ac n" points="220.5,62 191,92.8 179.1,72.2"/>
+  <circle class="a" cx="120" cy="120" r="66"/>
+  <circle class="hl n" cx="100" cy="100" r="22"/>
+</svg>

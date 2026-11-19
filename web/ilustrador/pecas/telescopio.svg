@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <path class="a" d="M30 120 L230 20 L250 60 L50 160 Z"/>
+  <path class="a" d="M230 20 L262 4 L284 50 L250 60 Z"/>
+  <polygon class="b" points="136,100 146,100 66,300 54,300"/>
+  <polygon class="b" points="136,100 146,100 154,300 144,300"/>
+  <polygon class="b" points="136,100 146,100 246,300 234,300"/>
+  <path class="b" d="M132 96 L148 92 L156 112 L140 118 Z"/>
+</svg>

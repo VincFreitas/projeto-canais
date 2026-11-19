@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 260">
+  <path class="a" d="M80 8 C142 8 154 76 132 118 C120 142 110 152 110 176 H50 C50 152 40 142 28 118 C6 76 18 8 80 8 Z"/>
+  <path class="ln" d="M64 176 L66 120 L72 96 L80 112 L88 96 L94 120 L96 176"/>
+  <path class="hl n" d="M44 40 Q52 22 70 20 Q50 40 48 80 Z"/>
+  <rect class="b" x="50" y="176" width="60" height="56" rx="6"/>
+  <polyline class="ln" points="50,188 110,184"/>
+  <polyline class="ln" points="50,200 110,196"/>
+  <polyline class="ln" points="50,212 110,208"/>
+  <polyline class="ln" points="50,224 110,220"/>
+  <path class="escuro" d="M62 232 H98 L90 252 H70 Z"/>
+</svg>

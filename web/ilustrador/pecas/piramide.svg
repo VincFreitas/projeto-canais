@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+  <polygon class="a" points="250,0 500,300 0,300"/>
+  <polygon class="sh n" points="250,0 500,300 300,300"/>
+  <polyline class="ln" points="214.3,42.9 285.7,42.9"/>
+  <polyline class="ln" points="178.6,85.7 321.4,85.7"/>
+  <polyline class="ln" points="142.9,128.6 357.1,128.6"/>
+  <polyline class="ln" points="107.1,171.4 392.9,171.4"/>
+  <polyline class="ln" points="71.4,214.3 428.6,214.3"/>
+  <polyline class="ln" points="35.7,257.1 464.3,257.1"/>
+</svg>

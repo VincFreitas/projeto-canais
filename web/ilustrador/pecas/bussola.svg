@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <circle class="a" cx="90" cy="90" r="86"/>
+  <circle class="b" cx="90" cy="90" r="70"/>
+  <polygon class="c" points="90,26 102,90 78,90"/>
+  <polygon class="escuro" points="90,154 102,90 78,90"/>
+  <circle class="a" cx="90" cy="90" r="8"/>
+  <rect class="a" x="80" y="0" width="20" height="12" rx="4"/>
+</svg>

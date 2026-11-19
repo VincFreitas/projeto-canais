@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 420">
+  <path class="a" d="M36 300 V40 L45 0 L54 40 V300 Z"/>
+  <polyline class="ln" points="45,30 45,300"/>
+  <rect class="c" x="4" y="300" width="82" height="16" rx="6"/>
+  <rect class="b" x="37" y="316" width="16" height="80" rx="4"/>
+  <circle class="c" cx="45" cy="404" r="14"/>
+  <path class="hl n" d="M38 46 L45 12 V300 H38 Z"/>
+</svg>

@@ -1,0 +1,1867 @@
+{
+ "ampulheta": {
+  "desc": "ampulheta de madeira com areia",
+  "tags": [
+   "hourglass",
+   "ampulheta",
+   "sand timer"
+  ],
+  "mat": [
+   "vidro",
+   "madeira",
+   "areia"
+  ],
+  "ancora": "base",
+  "proporcao": 0.636,
+  "pontos": {
+   "cima": [
+    70,
+    60
+   ],
+   "baixo": [
+    70,
+    180
+   ]
+  }
+ },
+ "armario": {
+  "desc": "armário de cozinha baixo com bancada, gavetas e portas",
+  "tags": [
+   "cabinet",
+   "armario",
+   "armário",
+   "counter",
+   "bancada",
+   "cupboard",
+   "drawer",
+   "gaveta"
+  ],
+  "mat": [
+   "madeira_clara",
+   "pedra",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 1.4,
+  "pontos": {
+   "tampo": [
+    210,
+    20
+   ]
+  }
+ },
+ "arvore": {
+  "desc": "árvore de copa redonda",
+  "tags": [
+   "tree",
+   "arvore",
+   "árvore",
+   "oak",
+   "forest",
+   "floresta"
+  ],
+  "mat": [
+   "folha",
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 0.714,
+  "pontos": {
+   "copa": [
+    150,
+    150
+   ]
+  }
+ },
+ "atomo": {
+  "desc": "átomo com órbitas",
+  "tags": [
+   "atom",
+   "atomo",
+   "átomo",
+   "molecule",
+   "molécula",
+   "physics",
+   "física"
+  ],
+  "mat": [
+   "azul"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "aviao": {
+  "desc": "avião de lado",
+  "tags": [
+   "airplane",
+   "plane",
+   "aviao",
+   "avião",
+   "aircraft",
+   "jet"
+  ],
+  "mat": [
+   "branco",
+   "azul"
+  ],
+  "ancora": "centro",
+  "proporcao": 2.5
+ },
+ "barco": {
+  "desc": "barco a vela",
+  "tags": [
+   "boat",
+   "barco",
+   "sailboat",
+   "veleiro",
+   "canoe"
+  ],
+  "mat": [
+   "madeira",
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 0.938
+ },
+ "barril": {
+  "desc": "barril de madeira",
+  "tags": [
+   "barrel",
+   "barril",
+   "cask",
+   "tonel"
+  ],
+  "mat": [
+   "madeira",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.727
+ },
+ "bateria": {
+  "desc": "pilha ou bateria",
+  "tags": [
+   "battery",
+   "bateria",
+   "pilha",
+   "cell"
+  ],
+  "mat": [
+   "escuro",
+   "cobre",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.5,
+  "pontos": {
+   "positivo": [
+    50,
+    4
+   ],
+   "negativo": [
+    50,
+    200
+   ]
+  }
+ },
+ "bau": {
+  "desc": "baú de madeira com reforços de metal",
+  "tags": [
+   "chest",
+   "bau",
+   "baú",
+   "treasure",
+   "tesouro",
+   "box",
+   "trunk"
+  ],
+  "mat": [
+   "madeira",
+   "metal",
+   "ouro"
+  ],
+  "ancora": "base",
+  "proporcao": 1.3
+ },
+ "bigorna": {
+  "desc": "bigorna de ferreiro",
+  "tags": [
+   "anvil",
+   "bigorna",
+   "forge",
+   "forja",
+   "blacksmith",
+   "ferreiro"
+  ],
+  "mat": [
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 1.529,
+  "pontos": {
+   "topo": [
+    110,
+    20
+   ]
+  }
+ },
+ "botijao": {
+  "desc": "botijão de gás de cozinha (13 kg) com alça e válvula",
+  "tags": [
+   "gas cylinder",
+   "botijao",
+   "botijão",
+   "bujao",
+   "cylinder",
+   "gas tank",
+   "lpg"
+  ],
+  "mat": [
+   "cinza",
+   "escuro",
+   "latao"
+  ],
+  "ancora": "base",
+  "proporcao": 0.667,
+  "pontos": {
+   "valvula": [
+    100,
+    6
+   ],
+   "saida": [
+    112,
+    16
+   ],
+   "meio": [
+    100,
+    180
+   ]
+  }
+ },
+ "bussola": {
+  "desc": "bússola",
+  "tags": [
+   "compass",
+   "bussola",
+   "bússola",
+   "navigation",
+   "navegação"
+  ],
+  "mat": [
+   "latao",
+   "branco",
+   "vermelho"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0,
+  "pontos": {
+   "agulha": [
+    90,
+    90
+   ]
+  }
+ },
+ "cachorro": {
+  "desc": "cachorro em pé de lado",
+  "tags": [
+   "dog",
+   "cachorro",
+   "cão",
+   "puppy"
+  ],
+  "mat": [
+   "madeira_clara"
+  ],
+  "ancora": "base",
+  "proporcao": 1.263
+ },
+ "cacto": {
+  "desc": "cacto",
+  "tags": [
+   "cactus",
+   "cacto"
+  ],
+  "mat": [
+   "verde"
+  ],
+  "ancora": "base",
+  "proporcao": 0.533
+ },
+ "cadeira": {
+  "desc": "cadeira de madeira",
+  "tags": [
+   "chair",
+   "cadeira",
+   "seat"
+  ],
+  "mat": [
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 0.6
+ },
+ "caixa": {
+  "desc": "caixa ou caixote de madeira",
+  "tags": [
+   "crate",
+   "caixa",
+   "box",
+   "caixote",
+   "package",
+   "pacote"
+  ],
+  "mat": [
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 1.111
+ },
+ "caixa_fosforo": {
+  "desc": "caixa de fósforos",
+  "tags": [
+   "matchbox",
+   "fosforo",
+   "fósforo",
+   "matches",
+   "caixa de fosforo"
+  ],
+  "mat": [
+   "vermelho",
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 1.778,
+  "pontos": {
+   "lixa": [
+    135,
+    46
+   ]
+  }
+ },
+ "carro": {
+  "desc": "carro de passeio de lado",
+  "tags": [
+   "car",
+   "carro",
+   "automobile",
+   "automovel",
+   "vehicle",
+   "veículo"
+  ],
+  "mat": [
+   "vermelho",
+   "escuro",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 2.333,
+  "pontos": {
+   "roda_tras": [
+    100,
+    144
+   ],
+   "roda_frente": [
+    320,
+    144
+   ],
+   "farol": [
+    405,
+    102
+   ]
+  }
+ },
+ "casa": {
+  "desc": "casa simples com telhado, porta e janelas",
+  "tags": [
+   "house",
+   "casa",
+   "home",
+   "cottage"
+  ],
+  "mat": [
+   "bege",
+   "vermelho",
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 1.125,
+  "pontos": {
+   "porta": [
+    180,
+    265
+   ],
+   "chamine": [
+    265,
+    40
+   ],
+   "janela_esq": [
+    87,
+    210
+   ],
+   "janela_dir": [
+    273,
+    210
+   ]
+  }
+ },
+ "celular": {
+  "desc": "celular de tela grande",
+  "tags": [
+   "phone",
+   "celular",
+   "smartphone",
+   "mobile"
+  ],
+  "mat": [
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.522
+ },
+ "chave": {
+  "desc": "chave antiga",
+  "tags": [
+   "key",
+   "chave",
+   "old key",
+   "lock",
+   "fechadura"
+  ],
+  "mat": [
+   "latao"
+  ],
+  "ancora": "centro",
+  "proporcao": 2.5
+ },
+ "coluna": {
+  "desc": "coluna grega de pedra",
+  "tags": [
+   "column",
+   "coluna",
+   "pillar",
+   "greek",
+   "roman",
+   "romano",
+   "grego"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 0.286
+ },
+ "copo": {
+  "desc": "copo de vidro",
+  "tags": [
+   "drinking glass",
+   "copo",
+   "cup",
+   "water glass",
+   "tumbler"
+  ],
+  "mat": [
+   "vidro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.667
+ },
+ "cristal": {
+  "desc": "cristais",
+  "tags": [
+   "crystal",
+   "cristal",
+   "gem",
+   "pedra preciosa",
+   "quartz",
+   "quartzo",
+   "mineral"
+  ],
+  "mat": [
+   "roxo"
+  ],
+  "ancora": "base",
+  "proporcao": 0.824
+ },
+ "cupula": {
+  "desc": "cúpula cônica de barro com degraus, sobre muro (como o yakhchal persa)",
+  "tags": [
+   "dome",
+   "cupula",
+   "cúpula",
+   "yakhchal",
+   "ice house",
+   "geleira",
+   "kiln",
+   "forno de barro",
+   "furnace",
+   "fornalha"
+  ],
+  "mat": [
+   "terra",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 1.235,
+  "pontos": {
+   "pico": [
+    210,
+    6
+   ],
+   "porta": [
+    210,
+    318
+   ]
+  }
+ },
+ "duna": {
+  "desc": "duna de areia",
+  "tags": [
+   "dune",
+   "duna",
+   "desert",
+   "deserto",
+   "sand",
+   "areia"
+  ],
+  "mat": [
+   "areia"
+  ],
+  "ancora": "base",
+  "proporcao": 3.333
+ },
+ "engrenagem": {
+  "desc": "engrenagem de metal",
+  "tags": [
+   "gear",
+   "engrenagem",
+   "cog",
+   "mechanism",
+   "mecanismo",
+   "machine",
+   "máquina"
+  ],
+  "mat": [
+   "metal"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "espada": {
+  "desc": "espada de lâmina reta, de pé",
+  "tags": [
+   "sword",
+   "espada",
+   "damascus",
+   "damasco",
+   "katana",
+   "saber",
+   "sabre"
+  ],
+  "mat": [
+   "aco",
+   "escuro",
+   "latao"
+  ],
+  "ancora": "base",
+  "proporcao": 0.214,
+  "pontos": {
+   "ponta": [
+    45,
+    0
+   ],
+   "guarda": [
+    45,
+    308
+   ]
+  }
+ },
+ "fio": {
+  "desc": "pedaço de fio elétrico com as pontas de cobre aparecendo",
+  "tags": [
+   "wire",
+   "fio",
+   "cable",
+   "cabo",
+   "copper"
+  ],
+  "mat": [
+   "vermelho",
+   "cobre"
+  ],
+  "ancora": "base",
+  "proporcao": 5.0,
+  "pontos": {
+   "ponta_esq": [
+    4,
+    35
+   ],
+   "ponta_dir": [
+    298,
+    30
+   ]
+  }
+ },
+ "flor": {
+  "desc": "flor",
+  "tags": [
+   "flower",
+   "flor"
+  ],
+  "mat": [
+   "vermelho",
+   "verde",
+   "amarelo"
+  ],
+  "ancora": "base",
+  "proporcao": 0.5
+ },
+ "fogao": {
+  "desc": "fogão a gás de 4 bocas com forno de porta de vidro, de frente",
+  "tags": [
+   "stove",
+   "fogao",
+   "fogão",
+   "cooker",
+   "oven",
+   "forno",
+   "burner",
+   "boca",
+   "kitchen",
+   "cozinha"
+  ],
+  "mat": [
+   "branco",
+   "escuro",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.93,
+  "pontos": {
+   "boca_tras_esq": [
+    112,
+    56
+   ],
+   "boca_tras_dir": [
+    288,
+    56
+   ],
+   "boca_frente_esq": [
+    98,
+    80
+   ],
+   "boca_frente_dir": [
+    302,
+    80
+   ],
+   "botoes": [
+    200,
+    119
+   ],
+   "forno": [
+    200,
+    281
+   ],
+   "puxador": [
+    200,
+    165
+   ]
+  }
+ },
+ "foguete": {
+  "desc": "foguete",
+  "tags": [
+   "rocket",
+   "foguete",
+   "spaceship",
+   "nave"
+  ],
+  "mat": [
+   "branco",
+   "vermelho"
+  ],
+  "ancora": "base",
+  "proporcao": 0.35,
+  "pontos": {
+   "motor": [
+    70,
+    360
+   ],
+   "janela": [
+    70,
+    140
+   ]
+  }
+ },
+ "forno": {
+  "desc": "forno de barro de ferreiro com boca acesa",
+  "tags": [
+   "furnace",
+   "forno",
+   "kiln",
+   "fornalha",
+   "forja",
+   "forge",
+   "oven",
+   "clay oven"
+  ],
+  "mat": [
+   "terra",
+   "fogo"
+  ],
+  "ancora": "base",
+  "proporcao": 1.0,
+  "pontos": {
+   "boca": [
+    130,
+    215
+   ],
+   "chamine": [
+    130,
+    0
+   ]
+  }
+ },
+ "garrafa": {
+  "desc": "garrafa de vidro",
+  "tags": [
+   "bottle",
+   "garrafa",
+   "flask"
+  ],
+  "mat": [
+   "vidro",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.345
+ },
+ "gato": {
+  "desc": "gato sentado de lado",
+  "tags": [
+   "cat",
+   "gato",
+   "kitten"
+  ],
+  "mat": [
+   "laranja"
+  ],
+  "ancora": "base",
+  "proporcao": 1.176
+ },
+ "geladeira": {
+  "desc": "geladeira de duas portas",
+  "tags": [
+   "fridge",
+   "refrigerator",
+   "geladeira",
+   "freezer"
+  ],
+  "mat": [
+   "branco",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.5,
+  "pontos": {
+   "freezer": [
+    110,
+    75
+   ],
+   "porta": [
+    110,
+    280
+   ]
+  }
+ },
+ "globo": {
+  "desc": "globo terrestre (continentes genéricos)",
+  "tags": [
+   "globe",
+   "globo",
+   "earth",
+   "terra",
+   "planet earth",
+   "mundo",
+   "world"
+  ],
+  "mat": [
+   "agua",
+   "verde"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "gota": {
+  "desc": "gota de água",
+  "tags": [
+   "drop",
+   "gota",
+   "droplet",
+   "water drop"
+  ],
+  "mat": [
+   "agua"
+  ],
+  "ancora": "base",
+  "proporcao": 0.667
+ },
+ "ima": {
+  "desc": "ímã em forma de ferradura",
+  "tags": [
+   "magnet",
+   "ima",
+   "ímã",
+   "magnetic"
+  ],
+  "mat": [
+   "vermelho",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.9,
+  "pontos": {
+   "polo_esq": [
+    35,
+    190
+   ],
+   "polo_dir": [
+    145,
+    190
+   ]
+  }
+ },
+ "interruptor": {
+  "desc": "interruptor de luz na parede (placa com tecla)",
+  "tags": [
+   "switch",
+   "light switch",
+   "interruptor",
+   "tecla"
+  ],
+  "mat": [
+   "branco",
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 0.684,
+  "pontos": {
+   "tecla": [
+    65,
+    95
+   ]
+  }
+ },
+ "janela": {
+  "desc": "janela com quatro vidros e peitoril",
+  "tags": [
+   "window",
+   "janela"
+  ],
+  "mat": [
+   "branco",
+   "ceu"
+  ],
+  "ancora": "base",
+  "proporcao": 0.867
+ },
+ "lampada": {
+  "desc": "lâmpada incandescente com filamento e rosca",
+  "tags": [
+   "light bulb",
+   "lampada",
+   "lâmpada",
+   "bulb",
+   "lamp",
+   "filament"
+  ],
+  "mat": [
+   "vidro",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.615,
+  "pontos": {
+   "filamento": [
+    80,
+    104
+   ],
+   "rosca": [
+    80,
+    204
+   ],
+   "ponta": [
+    80,
+    252
+   ]
+  }
+ },
+ "lanterna": {
+  "desc": "lanterna antiga de vidro (lampião)",
+  "tags": [
+   "lantern",
+   "lanterna",
+   "lampiao",
+   "lampião",
+   "oil lamp",
+   "lamparina",
+   "torch",
+   "tocha"
+  ],
+  "mat": [
+   "escuro",
+   "vidro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.545,
+  "pontos": {
+   "luz": [
+    60,
+    120
+   ]
+  }
+ },
+ "liquidificador": {
+  "desc": "liquidificador com copo transparente",
+  "tags": [
+   "blender",
+   "liquidificador",
+   "mixer"
+  ],
+  "mat": [
+   "vidro",
+   "escuro",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.529,
+  "pontos": {
+   "copo": [
+    90,
+    150
+   ],
+   "lamina": [
+    90,
+    232
+   ]
+  }
+ },
+ "livro": {
+  "desc": "livro aberto",
+  "tags": [
+   "book",
+   "livro",
+   "pages",
+   "páginas",
+   "manual",
+   "diary",
+   "diário"
+  ],
+  "mat": [
+   "branco",
+   "vermelho"
+  ],
+  "ancora": "base",
+  "proporcao": 1.733
+ },
+ "lua": {
+  "desc": "lua crescente",
+  "tags": [
+   "moon",
+   "lua",
+   "crescent",
+   "night"
+  ],
+  "mat": [
+   "branco"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "luminaria": {
+  "desc": "luminária pendente do teto (fio e cúpula)",
+  "tags": [
+   "pendant lamp",
+   "luminaria",
+   "luminária",
+   "ceiling lamp",
+   "lustre",
+   "lamp shade"
+  ],
+  "mat": [
+   "escuro",
+   "luz"
+  ],
+  "ancora": "base",
+  "proporcao": 0.467,
+  "pontos": {
+   "luz": [
+    70,
+    280
+   ]
+  }
+ },
+ "lupa": {
+  "desc": "lupa",
+  "tags": [
+   "magnifier",
+   "lupa",
+   "magnifying glass",
+   "zoom"
+  ],
+  "mat": [
+   "escuro",
+   "vidro"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0,
+  "pontos": {
+   "lente": [
+    80,
+    80
+   ]
+  }
+ },
+ "mesa": {
+  "desc": "mesa de madeira",
+  "tags": [
+   "table",
+   "mesa",
+   "desk",
+   "bancada",
+   "workbench"
+  ],
+  "mat": [
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 1.905,
+  "pontos": {
+   "tampo": [
+    200,
+    10
+   ]
+  }
+ },
+ "moai": {
+  "desc": "estátua moai de pedra (cabeça grande de nariz comprido)",
+  "tags": [
+   "moai",
+   "statue",
+   "estatua",
+   "estátua",
+   "easter island",
+   "ilha de pascoa",
+   "monolith",
+   "monolito"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 0.476,
+  "pontos": {
+   "cabeca": [
+    105,
+    70
+   ],
+   "olhos": [
+    105,
+    74
+   ]
+  }
+ },
+ "moeda": {
+  "desc": "moeda de ouro",
+  "tags": [
+   "coin",
+   "moeda",
+   "gold",
+   "ouro",
+   "money",
+   "dinheiro"
+  ],
+  "mat": [
+   "ouro"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "montanha": {
+  "desc": "montanha com neve no pico",
+  "tags": [
+   "mountain",
+   "montanha",
+   "peak",
+   "serra",
+   "cordilheira"
+  ],
+  "mat": [
+   "pedra",
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 1.667
+ },
+ "morro": {
+  "desc": "morro baixo e arredondado",
+  "tags": [
+   "hill",
+   "morro",
+   "colina",
+   "field",
+   "campo"
+  ],
+  "mat": [
+   "grama"
+  ],
+  "ancora": "base",
+  "proporcao": 3.0
+ },
+ "muro": {
+  "desc": "muro de blocos de pedra",
+  "tags": [
+   "wall",
+   "muro",
+   "parede de pedra",
+   "stone wall",
+   "blocks",
+   "blocos"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 3.125
+ },
+ "navio": {
+  "desc": "navio grande",
+  "tags": [
+   "ship",
+   "navio",
+   "steamship",
+   "cargo",
+   "transatlantico"
+  ],
+  "mat": [
+   "escuro",
+   "branco",
+   "vermelho"
+  ],
+  "ancora": "base",
+  "proporcao": 1.923
+ },
+ "nuvem": {
+  "desc": "nuvem fofa",
+  "tags": [
+   "cloud",
+   "nuvem",
+   "clouds"
+  ],
+  "mat": [
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 2.143
+ },
+ "olho": {
+  "desc": "olho aberto",
+  "tags": [
+   "eye",
+   "olho",
+   "watch",
+   "vigiar",
+   "vision",
+   "visão"
+  ],
+  "mat": [
+   "branco",
+   "azul"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.625,
+  "pontos": {
+   "pupila": [
+    130,
+    80
+   ]
+  }
+ },
+ "onda": {
+  "desc": "onda do mar",
+  "tags": [
+   "wave",
+   "onda",
+   "sea",
+   "mar",
+   "ocean",
+   "oceano",
+   "water",
+   "água"
+  ],
+  "mat": [
+   "agua",
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 5.0
+ },
+ "panela": {
+  "desc": "panela de metal com duas alças, de lado",
+  "tags": [
+   "pan",
+   "panela",
+   "pot",
+   "saucepan",
+   "cooking pot"
+  ],
+  "mat": [
+   "metal",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 2.0,
+  "pontos": {
+   "fundo": [
+    150,
+    142
+   ],
+   "boca": [
+    150,
+    34
+   ],
+   "alca_esq": [
+    10,
+    51
+   ],
+   "alca_dir": [
+    290,
+    51
+   ]
+  }
+ },
+ "passaro": {
+  "desc": "pássaro voando",
+  "tags": [
+   "bird",
+   "passaro",
+   "pássaro",
+   "gull",
+   "gaivota"
+  ],
+  "mat": [
+   "branco",
+   "laranja"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.333
+ },
+ "pedra": {
+  "desc": "pedra ou rocha",
+  "tags": [
+   "rock",
+   "pedra",
+   "stone",
+   "boulder",
+   "rocha"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 1.571
+ },
+ "peixe": {
+  "desc": "peixe",
+  "tags": [
+   "fish",
+   "peixe"
+  ],
+  "mat": [
+   "laranja"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.818
+ },
+ "pergaminho": {
+  "desc": "pergaminho ou mapa antigo enrolado nas pontas",
+  "tags": [
+   "scroll",
+   "pergaminho",
+   "parchment",
+   "map",
+   "mapa",
+   "ancient map",
+   "documento",
+   "document",
+   "tablet",
+   "tabuleta"
+  ],
+  "mat": [
+   "bege",
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 1.5
+ },
+ "pessoa": {
+  "desc": "pessoa estilizada de corpo inteiro, sem rosto detalhado",
+  "tags": [
+   "person",
+   "pessoa",
+   "man",
+   "woman",
+   "homem",
+   "mulher",
+   "researcher",
+   "pesquisador",
+   "worker",
+   "trabalhador",
+   "people",
+   "gente",
+   "blacksmith",
+   "ferreiro"
+  ],
+  "mat": [
+   "azul",
+   "escuro",
+   "pele"
+  ],
+  "ancora": "base",
+  "proporcao": 0.35,
+  "pontos": {
+   "mao_esq": [
+    16,
+    216
+   ],
+   "mao_dir": [
+    124,
+    216
+   ],
+   "cabeca": [
+    70,
+    40
+   ]
+  }
+ },
+ "pia": {
+  "desc": "pia com torneira de metal e bancada",
+  "tags": [
+   "sink",
+   "pia",
+   "faucet",
+   "torneira",
+   "tap",
+   "water tap"
+  ],
+  "mat": [
+   "branco",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 1.231,
+  "pontos": {
+   "bica": [
+    231,
+    92
+   ],
+   "cuba": [
+    160,
+    175
+   ]
+  }
+ },
+ "pilar_ferro": {
+  "desc": "pilar alto e fino de ferro com capitel, sobre base de pedra (como o pilar de Délhi)",
+  "tags": [
+   "iron pillar",
+   "pilar",
+   "pillar",
+   "delhi",
+   "obelisk",
+   "obelisco",
+   "poste antigo"
+  ],
+  "mat": [
+   "ferro",
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 0.229,
+  "pontos": {
+   "capitel": [
+    55,
+    30
+   ],
+   "meio": [
+    55,
+    250
+   ]
+  }
+ },
+ "pinheiro": {
+  "desc": "pinheiro",
+  "tags": [
+   "pine",
+   "pinheiro",
+   "conifer",
+   "fir"
+  ],
+  "mat": [
+   "folha",
+   "madeira"
+  ],
+  "ancora": "base",
+  "proporcao": 0.524
+ },
+ "piramide": {
+  "desc": "pirâmide de pedra",
+  "tags": [
+   "pyramid",
+   "piramide",
+   "pirâmide",
+   "egypt",
+   "egito"
+  ],
+  "mat": [
+   "areia"
+  ],
+  "ancora": "base",
+  "proporcao": 1.667,
+  "pontos": {
+   "pico": [
+    250,
+    0
+   ]
+  }
+ },
+ "planeta": {
+  "desc": "planeta com anel",
+  "tags": [
+   "planet",
+   "planeta",
+   "saturn",
+   "saturno"
+  ],
+  "mat": [
+   "laranja",
+   "bege"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.5
+ },
+ "ponte": {
+  "desc": "ponte de pedra em arcos",
+  "tags": [
+   "bridge",
+   "ponte",
+   "aqueduct",
+   "aqueduto",
+   "arch",
+   "arco"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 2.727
+ },
+ "porta": {
+  "desc": "porta de madeira com maçaneta",
+  "tags": [
+   "door",
+   "porta",
+   "doorway"
+  ],
+  "mat": [
+   "madeira",
+   "latao"
+  ],
+  "ancora": "base",
+  "proporcao": 0.524
+ },
+ "prateleira": {
+  "desc": "prateleira de parede com potes e um livro",
+  "tags": [
+   "shelf",
+   "prateleira",
+   "jar",
+   "pote",
+   "jars",
+   "potes",
+   "estante"
+  ],
+  "mat": [
+   "madeira",
+   "vidro",
+   "vermelho"
+  ],
+  "ancora": "base",
+  "proporcao": 2.118,
+  "pontos": {
+   "tabua": [
+    180,
+    150
+   ]
+  }
+ },
+ "predio": {
+  "desc": "prédio de vários andares",
+  "tags": [
+   "building",
+   "predio",
+   "prédio",
+   "city",
+   "cidade",
+   "skyscraper",
+   "tower block"
+  ],
+  "mat": [
+   "cinza"
+  ],
+  "ancora": "base",
+  "proporcao": 0.417
+ },
+ "quadro": {
+  "desc": "quadro na parede com paisagem simples (sem texto)",
+  "tags": [
+   "picture",
+   "quadro",
+   "painting",
+   "frame",
+   "moldura",
+   "pintura"
+  ],
+  "mat": [
+   "madeira",
+   "ceu",
+   "grama"
+  ],
+  "ancora": "base",
+  "proporcao": 1.333
+ },
+ "relogio": {
+  "desc": "relógio de parede",
+  "tags": [
+   "clock",
+   "relogio",
+   "relógio",
+   "time",
+   "tempo",
+   "hora"
+  ],
+  "mat": [
+   "branco",
+   "escuro"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0,
+  "pontos": {
+   "centro": [
+    100,
+    100
+   ]
+  }
+ },
+ "sol": {
+  "desc": "sol com raios",
+  "tags": [
+   "sun",
+   "sol",
+   "sunny",
+   "daylight"
+  ],
+  "mat": [
+   "amarelo"
+  ],
+  "ancora": "centro",
+  "proporcao": 1.0
+ },
+ "teatro": {
+  "desc": "teatro antigo de arquibancadas em semicírculo (anfiteatro grego)",
+  "tags": [
+   "theater",
+   "theatre",
+   "teatro",
+   "amphitheater",
+   "anfiteatro",
+   "epidauro",
+   "epidaurus",
+   "arena",
+   "coliseu"
+  ],
+  "mat": [
+   "pedra",
+   "areia"
+  ],
+  "ancora": "base",
+  "proporcao": 2.0,
+  "pontos": {
+   "palco": [
+    300,
+    290
+   ],
+   "topo_arquibancada": [
+    300,
+    140
+   ]
+  }
+ },
+ "telescopio": {
+  "desc": "telescópio em tripé",
+  "tags": [
+   "telescope",
+   "telescopio",
+   "telescópio",
+   "observatory",
+   "observatório",
+   "astronomy",
+   "astronomia"
+  ],
+  "mat": [
+   "latao",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 1.0,
+  "pontos": {
+   "lente": [
+    273,
+    27
+   ],
+   "ocular": [
+    40,
+    140
+   ]
+  }
+ },
+ "templo": {
+  "desc": "fachada de templo grego com colunas",
+  "tags": [
+   "temple",
+   "templo",
+   "parthenon",
+   "greek temple",
+   "ruins",
+   "ruinas",
+   "ruínas"
+  ],
+  "mat": [
+   "pedra"
+  ],
+  "ancora": "base",
+  "proporcao": 1.412
+ },
+ "termometro": {
+  "desc": "termômetro",
+  "tags": [
+   "thermometer",
+   "termometro",
+   "termômetro",
+   "temperature",
+   "temperatura",
+   "heat",
+   "calor"
+  ],
+  "mat": [
+   "vidro",
+   "vermelho"
+  ],
+  "ancora": "base",
+  "proporcao": 0.25,
+  "pontos": {
+   "bulbo": [
+    30,
+    206
+   ]
+  }
+ },
+ "tocha": {
+  "desc": "tocha de parede (ponha um efeito chama em cima)",
+  "tags": [
+   "torch",
+   "tocha",
+   "flaming torch",
+   "archote"
+  ],
+  "mat": [
+   "madeira",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.231,
+  "pontos": {
+   "fogo": [
+    30,
+    26
+   ]
+  }
+ },
+ "tomada": {
+  "desc": "tomada de parede de três pinos",
+  "tags": [
+   "outlet",
+   "socket",
+   "tomada",
+   "plug socket"
+  ],
+  "mat": [
+   "branco"
+  ],
+  "ancora": "base",
+  "proporcao": 0.684,
+  "pontos": {
+   "furos": [
+    65,
+    95
+   ]
+  }
+ },
+ "torre": {
+  "desc": "torre de pedra com ameias",
+  "tags": [
+   "tower",
+   "torre",
+   "castle",
+   "castelo",
+   "fortress",
+   "farol",
+   "lighthouse"
+  ],
+  "mat": [
+   "pedra",
+   "escuro"
+  ],
+  "ancora": "base",
+  "proporcao": 0.348
+ },
+ "tubo_ensaio": {
+  "desc": "tubo de ensaio com líquido",
+  "tags": [
+   "test tube",
+   "tubo de ensaio",
+   "lab",
+   "laboratorio",
+   "laboratório",
+   "chemistry",
+   "química",
+   "beaker",
+   "acid",
+   "ácido"
+  ],
+  "mat": [
+   "vidro",
+   "verde"
+  ],
+  "ancora": "base",
+  "proporcao": 0.273,
+  "pontos": {
+   "liquido": [
+    30,
+    170
+   ],
+   "boca": [
+    30,
+    4
+   ]
+  }
+ },
+ "tufo_grama": {
+  "desc": "tufo de grama",
+  "tags": [
+   "grass",
+   "grama",
+   "capim",
+   "tufo"
+  ],
+  "mat": [
+   "grama"
+  ],
+  "ancora": "base",
+  "proporcao": 2.0
+ },
+ "vaso_planta": {
+  "desc": "vaso com planta",
+  "tags": [
+   "plant",
+   "planta",
+   "vaso",
+   "pot plant",
+   "houseplant",
+   "folhagem"
+  ],
+  "mat": [
+   "barro",
+   "folha"
+  ],
+  "ancora": "base",
+  "proporcao": 0.615
+ },
+ "vela": {
+  "desc": "vela acesa (sem a chama; ponha um efeito chama em cima)",
+  "tags": [
+   "candle",
+   "vela"
+  ],
+  "mat": [
+   "bege"
+  ],
+  "ancora": "base",
+  "proporcao": 0.364,
+  "pontos": {
+   "pavio": [
+    40,
+    22
+   ]
+  }
+ },
+ "ventilador": {
+  "desc": "ventilador de coluna com hélice de três pás",
+  "tags": [
+   "fan",
+   "ventilador",
+   "propeller",
+   "helice",
+   "hélice"
+  ],
+  "mat": [
+   "branco",
+   "azul",
+   "metal"
+  ],
+  "ancora": "base",
+  "proporcao": 0.619,
+  "pontos": {
+   "helice": [
+    130,
+    130
+   ],
+   "motor": [
+    130,
+    224
+   ]
+  }
+ },
+ "vulcao": {
+  "desc": "vulcão",
+  "tags": [
+   "volcano",
+   "vulcao",
+   "vulcão",
+   "lava",
+   "erupção",
+   "eruption"
+  ],
+  "mat": [
+   "terra",
+   "fogo"
+  ],
+  "ancora": "base",
+  "proporcao": 1.667,
+  "pontos": {
+   "cratera": [
+    250,
+    40
+   ]
+  }
+ }
+}

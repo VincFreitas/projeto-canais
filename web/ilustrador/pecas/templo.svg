@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340">
+  <polygon class="a" points="240,0 470,90 10,90"/>
+  <polygon class="sh n" points="240,18 420,82 60,82"/>
+  <rect class="a" x="10" y="90" width="460" height="36"/>
+  <rect class="a" x="46" y="126" width="34" height="176"/>
+  <rect class="a" x="120" y="126" width="34" height="176"/>
+  <rect class="a" x="194" y="126" width="34" height="176"/>
+  <rect class="a" x="268" y="126" width="34" height="176"/>
+  <rect class="a" x="342" y="126" width="34" height="176"/>
+  <rect class="a" x="416" y="126" width="34" height="176"/>
+  <rect class="sh n" x="68" y="126" width="12" height="176"/>
+  <rect class="sh n" x="142" y="126" width="12" height="176"/>
+  <rect class="sh n" x="216" y="126" width="12" height="176"/>
+  <rect class="sh n" x="290" y="126" width="12" height="176"/>
+  <rect class="sh n" x="364" y="126" width="12" height="176"/>
+  <rect class="sh n" x="438" y="126" width="12" height="176"/>
+  <rect class="a" x="0" y="302" width="480" height="14"/>
+  <rect class="a" x="0" y="316" width="480" height="12"/>
+  <rect class="a" x="0" y="328" width="480" height="12"/>
+</svg>

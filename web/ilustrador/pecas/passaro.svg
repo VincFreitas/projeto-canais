@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90">
+  <ellipse class="a" cx="60" cy="50" rx="34" ry="16"/>
+  <path class="a" d="M50 44 Q30 4 4 10 Q34 30 44 54 Z"/>
+  <path class="a" d="M70 44 Q90 4 116 10 Q86 30 76 54 Z"/>
+  <circle class="a" cx="92" cy="44" r="12"/>
+  <polygon class="b" points="102,42 118,46 102,50"/>
+</svg>

@@ -190,7 +190,8 @@ ESTILO_PIXEL = ("16-bit pixel art, retro SNES video game style, crisp visible sq
                 "palette, no anti-aliasing, dithering, side view game scene, cute and friendly. "
                 "No text, no letters, no numbers, no watermark. ")
 _SEM_TEXTO = "No text, no letters, no numbers, no watermark. "
-# estilos que o gerador local desenha a partir de 'ilustracao' e 'personagem' (o prompt vai em inglês)
+# estilos desenhados no PC a partir de 'ilustracao' e 'personagem' (em inglês), pelo motor próprio (ilustrador.py) no
+# traço do canal; os textos abaixo só valem para o Z-Image, que ficou como opção desligada (2026-11-18)
 ESTILOS_IA = {
     "pixel": ESTILO_PIXEL,
     "desenho2d": "Flat 2D cartoon illustration, clean bold outlines, soft cel shading, warm friendly colors, "
@@ -247,11 +248,32 @@ def _vez_na_placa():
             soltar(trava)
 
 
+def motor_imagem(traco: dict | None = None) -> str:
+    """Quem desenha a cena: "proprio" (padrão desde 2026-11-18, motor de ilustração em código, ilustrador.py) ou
+    "zimage" (stable-diffusion.cpp + Z-Image Turbo, opção desligada: "imagem_motor": "zimage" no perfil ou
+    DARKOPS_IMAGEM_MOTOR=zimage no .env)."""
+    return (os.getenv("DARKOPS_IMAGEM_MOTOR") or (traco or {}).get("motor") or "proprio").strip().lower()
+
+
 def ilustracao_local(prompt: str, personagem: str, indice: int, pasta_visuais: Path, largura: int, altura: int,
-                     estilo: str, semente: str, pixel: int = 0) -> Path | None:
-    """Desenha a cena no próprio PC (stable-diffusion.cpp + Z-Image-Turbo, grátis) no estilo pedido. No pixel art
-    reduz à grade de pixels da tela. A mesma semente e o mesmo 'personagem' em todas as cenas mantêm o visual.
-    Devolve None se o gerador local não estiver instalado (a cena cai na busca normal)."""
+                     estilo: str, semente: str, pixel: int = 0, traco: dict | None = None) -> Path | None:
+    """Desenha a cena no próprio PC no traço do canal, pelo motor de ilustração próprio (ilustrador.py: composição
+    em dados + peças SVG nossas + Chromium, menos de 1 s por imagem, sem modelo de IA de terceiros). No pixel art
+    devolve a imagem na grade de pixels da tela. Com o Z-Image ligado (opção), tenta ele primeiro e volta ao motor
+    próprio se ele não estiver instalado ou falhar. Devolve None só se o desenho falhar (a cena cai na busca normal)."""
+    from . import ilustrador
+    if motor_imagem(traco) == "zimage":
+        feito = _ilustracao_zimage(prompt, personagem, indice, pasta_visuais, largura, altura, estilo, semente, pixel)
+        if feito is not None:
+            return feito
+    pasta_visuais.mkdir(parents=True, exist_ok=True)
+    return ilustrador.desenhar(prompt, personagem, indice, pasta_visuais, largura, altura, estilo, semente, pixel, traco)
+
+
+def _ilustracao_zimage(prompt: str, personagem: str, indice: int, pasta_visuais: Path, largura: int, altura: int,
+                       estilo: str, semente: str, pixel: int = 0) -> Path | None:
+    """Opção desligada por padrão (decisão do dono em 2026-11-18): desenha com o stable-diffusion.cpp + Z-Image
+    Turbo (de 1 a 4 min por cena numa placa de 4 GB). Devolve None se o gerador não estiver instalado."""
     import hashlib
     import subprocess
     import zlib
@@ -260,7 +282,7 @@ def ilustracao_local(prompt: str, personagem: str, indice: int, pasta_visuais: P
     pesos = [config.MODELOS / n for n in ("z_image_turbo-Q4_K.gguf", "ae.safetensors",
                                           "Qwen3-4B-Instruct-2507-Q4_K_M.gguf")]
     if not sd.exists() or not all(p.exists() for p in pesos):
-        print(f"  cena {indice}: gerador local ausente em {config.MODELOS}; usando a busca de mídia")
+        print(f"  cena {indice}: Z-Image ausente em {config.MODELOS}; usando o motor de ilustração próprio")
         return None
     texto = ESTILOS_IA[estilo] + (personagem.strip() + " " if personagem else "") + "Scene: " + prompt.strip()
     chave = hashlib.md5(texto.encode("utf-8")).hexdigest()[:10]
@@ -273,7 +295,7 @@ def ilustracao_local(prompt: str, personagem: str, indice: int, pasta_visuais: P
         w, h = (768, 1344) if altura > largura else (1024, 768)
     else:  # cerca de metade dos pixels: o desenho sai umas 2x mais rápido e a ampliação quase não aparece no celular
         w, h = (576, 1024) if altura > largura else (832, 480)
-    print(f"  cena {indice}: desenhando no PC, estilo {estilo} (cerca de 2 a 5 min)")
+    print(f"  cena {indice}: desenhando com o Z-Image, estilo {estilo} (cerca de 1 a 4 min)")
     comando = [str(sd), "--diffusion-model", str(pesos[0]), "--vae", str(pesos[1]), "--llm", str(pesos[2]),
                "-p", texto, "--cfg-scale", "1.0", "--steps", "8" if QUALIDADE_ALTA else "6", "--offload-to-cpu",
                "--flash-attn", "off,diffusion=on", "--vae-tiling", "-W", str(w), "-H", str(h),
@@ -286,7 +308,7 @@ def ilustracao_local(prompt: str, personagem: str, indice: int, pasta_visuais: P
                 break
             print(f"  cena {indice}: o desenho falhou (tentativa {tentativa + 1} de 3)")
     if r.returncode != 0 or not bruto.exists():
-        print(f"  cena {indice}: gerador local falhou; usando a busca de mídia\n{r.stderr[-400:]}")
+        print(f"  cena {indice}: o Z-Image falhou; usando o motor de ilustração próprio\n{r.stderr[-400:]}")
         return None
     if not pixel:
         imagem = ImageOps.fit(Image.open(bruto).convert("RGB"), (largura, altura), Image.LANCZOS)

@@ -289,6 +289,9 @@ def _sd_pacote(release: dict, pasta: Path) -> dict | None:
     arquivos = {p.name.lower() for p in pasta.iterdir()} if pasta.exists() else set()
     motor = ("vulkan" if any("ggml-vulkan" in a for a in arquivos) else
              "cuda12" if any("ggml-cuda" in a for a in arquivos) else "cpu")
+    """O Z-Image (sd.cpp) virou opção desligada em 2026-11-18 (motor de ilustração próprio): só confere versão nova
+    quando ele está ligado (DARKOPS_IMAGEM_MOTOR=zimage ou "imagem_motor": "zimage" em algum canal)."""
+    from .ilustrador import zimage_ligado
     if sistema.WINDOWS:
         quer = [f"bin-win-{motor}-x64"]
     elif sistema.MACOS:
@@ -305,7 +308,7 @@ def _sd_pacote(release: dict, pasta: Path) -> dict | None:
 
 def sd_cpp() -> list[dict]:
     pasta = config.MODELOS / "sd"
-    if not (pasta / sistema.exe("sd-cli")).exists():
+    if not (pasta / sistema.exe("sd-cli")).exists() or not zimage_ligado():
         return []
     atual = _sd_commit(pasta)
     ultima = _github_ultima("leejet/stable-diffusion.cpp")

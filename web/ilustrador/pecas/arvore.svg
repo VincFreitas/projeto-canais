@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420">
+  <path class="b" d="M128 420 L136 250 Q120 220 96 214 L104 206 Q130 214 142 236 L150 190 L160 236 Q172 214 198 206 L204 214 Q180 220 164 250 L172 420 Z"/>
+  <circle class="a" cx="150" cy="130" r="100"/>
+  <circle class="a" cx="70" cy="200" r="66"/>
+  <circle class="a" cx="230" cy="196" r="70"/>
+  <circle class="a" cx="150" cy="220" r="70"/>
+  <circle class="sh n" cx="230" cy="206" r="54"/>
+  <circle class="hl n" cx="120" cy="90" r="30"/>
+</svg>

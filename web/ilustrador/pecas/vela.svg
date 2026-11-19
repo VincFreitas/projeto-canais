@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 220">
+  <rect class="a" x="16" y="40" width="48" height="180" rx="6"/>
+  <ellipse class="a" cx="40" cy="40" rx="24" ry="6"/>
+  <polyline class="ln" points="40,40 40,22"/>
+  <path class="sh n" d="M50 44 H64 V214 Q64 220 58 220 H50 Z"/>
+  <path class="a" d="M30 46 Q26 70 32 80 Q38 70 34 46 Z"/>
+</svg>

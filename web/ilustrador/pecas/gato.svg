@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 170">
+  <path class="a" d="M40 170 Q30 100 70 80 Q100 70 120 90 L130 170 Z"/>
+  <circle class="a" cx="126" cy="64" r="34"/>
+  <polygon class="a" points="100,44 106,14 124,34"/>
+  <polygon class="a" points="136,34 156,12 158,46"/>
+  <path class="a" d="M40 160 Q0 150 6 110 Q14 140 44 146 Z"/>
+  <circle class="vd" cx="138" cy="60" r="4"/>
+  <rect class="sh n" x="100" y="100" width="26" height="70"/>
+</svg>

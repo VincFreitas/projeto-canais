@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 150">
+  <path class="b" d="M0 30 L130 46 L260 30 V140 L130 150 L0 140 Z"/>
+  <path class="a" d="M10 20 Q70 4 130 34 V140 Q70 116 10 130 Z"/>
+  <path class="a" d="M250 20 Q190 4 130 34 V140 Q190 116 250 130 Z"/>
+  <polyline class="ln" points="30,40 110,52"/>
+  <polyline class="ln" points="30,58 110,70"/>
+  <polyline class="ln" points="30,76 110,88"/>
+  <polyline class="ln" points="30,94 110,106"/>
+  <polyline class="ln" points="150,52 230,40"/>
+  <polyline class="ln" points="150,70 230,58"/>
+  <polyline class="ln" points="150,88 230,76"/>
+  <polyline class="ln" points="150,106 230,94"/>
+</svg>

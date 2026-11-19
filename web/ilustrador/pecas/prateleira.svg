@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 170">
+  <rect class="a" x="0" y="150" width="360" height="18" rx="3"/>
+  <path class="a" d="M40 168 L40 150 L80 150 Z"/>
+  <path class="a" d="M320 168 L320 150 L280 150 Z"/>
+  <rect class="b" x="30" y="70" width="60" height="80" rx="10"/>
+  <rect class="escuro" x="34" y="58" width="52" height="16" rx="4"/>
+  <rect class="b" x="110" y="96" width="50" height="54" rx="8"/>
+  <rect class="vermelho" x="114" y="86" width="42" height="14" rx="4"/>
+  <rect class="c" x="190" y="40" width="26" height="110" rx="3"/>
+  <rect class="azul" x="218" y="52" width="22" height="98" rx="3"/>
+  <rect class="b" x="262" y="84" width="70" height="66" rx="12"/>
+  <rect class="hl n" x="40" y="80" width="8" height="56" rx="4"/>
+</svg>

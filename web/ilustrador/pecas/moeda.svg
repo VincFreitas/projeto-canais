@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <circle class="a" cx="60" cy="60" r="56"/>
+  <circle class="ln" cx="60" cy="60" r="44"/>
+  <path class="hl n" d="M24 40 Q34 18 60 12 Q40 28 34 50 Z"/>
+  <polygon class="ln" points="60,30 68,52 90,52 72,66 79,88 60,74 41,88 48,66 30,52 52,52"/>
+</svg>

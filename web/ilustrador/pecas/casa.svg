@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320">
+  <rect class="a" x="30" y="140" width="300" height="180"/>
+  <polygon class="b" points="0,150 180,20 360,150"/>
+  <rect class="b" x="250" y="40" width="30" height="70"/>
+  <rect class="c" x="150" y="210" width="60" height="110" rx="4"/>
+  <rect class="vd" x="54" y="180" width="66" height="60" rx="4"/>
+  <rect class="vd" x="240" y="180" width="66" height="60" rx="4"/>
+  <polyline class="ln" points="87,180 87,240"/>
+  <polyline class="ln" points="273,180 273,240"/>
+  <rect class="sh n" x="30" y="150" width="300" height="14"/>
+  <circle class="ln" cx="198" cy="266" r="4"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300">
+  <polygon class="a" points="200,40 300,40 500,300 0,300"/>
+  <polygon class="sh n" points="300,40 500,300 330,300"/>
+  <path class="b" d="M200 40 H300 L280 70 L262 54 L250 110 L236 60 L220 80 Z"/>
+</svg>

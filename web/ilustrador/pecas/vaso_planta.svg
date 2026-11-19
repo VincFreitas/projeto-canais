@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 260">
+  <path class="b" d="M80 150 Q20 120 10 40 Q60 70 80 140 Z"/>
+  <path class="b" d="M80 150 Q140 120 150 30 Q96 70 80 140 Z"/>
+  <path class="b" d="M80 150 Q70 70 84 0 Q104 70 86 150 Z"/>
+  <path class="a" d="M30 150 H130 L116 260 H44 Z"/>
+  <rect class="a" x="22" y="140" width="116" height="24" rx="4"/>
+  <rect class="sh n" x="96" y="164" width="22" height="94"/>
+</svg>

@@ -231,11 +231,11 @@ No pixel art em tela cheia, toda cena desenhada vira uma **cena viva** (`darkops
 
 ## Estilo pixel art
 - `"estilo": "pixel"` liga o visual de videogame 16 bits; `"pixel": 5` é o tamanho de cada pixel na tela. O perfil já traz esses valores, então o roteiro não precisa repetir.
-- `"personagem"` (no roteiro) e `"ilustracao"` (em cada cena), em inglês: o pipeline desenha a cena no PC com stable-diffusion.cpp + Z-Image-Turbo (de 2 a 5 min por cena, grátis), reduz à grade de pixels e guarda em `obra/`. A mesma semente (o slug) e o mesmo `personagem` mantêm o visual entre as cenas.
-- Sem `ilustracao`, ou sem os modelos em `modelos/`, a cena usa a busca normal e o clipe também é pixelado. Com `arquivo`, vale a imagem indicada.
+- `"personagem"` (no roteiro) e `"ilustracao"` (em cada cena), em inglês: o **motor de ilustração próprio** ([docs/ilustrador.md](ilustrador.md)) desenha a cena no traço do canal. Antes das cenas, o Claude escreve de uma vez a composição de todas as imagens (dados em `cenas/<slug>.ilustra.json`: peças da biblioteca, formas e efeitos) e o Chromium do projeto desenha cada uma em menos de 1 s, já na grade de pixels, em `obra/`. O mesmo `personagem` mantém o cenário igual entre as cenas.
+- Sem `ilustracao`, a cena usa a busca normal e o clipe também é pixelado. Com `arquivo`, vale a imagem indicada. Para conferir as imagens antes de produzir: `ilustrar <roteiro>` (folha de contato em `saida/<slug>-ilustracoes/`).
 - O render amplia sem suavizar e faz a panorâmica em degraus de pixel, sem zoom. O mascote narrador, o card dos infográficos (com poucas cores) e o avatar da moldura também saem pixelados. A legenda fica embaixo.
 - `"musica": "chiptune"` usa a trilha sintetizada com onda quadrada (som de 8 bits); a música licenciada por tema também funciona.
-- Instalar o desenho local: baixe para `modelos/` o `sd-cli` Vulkan (github.com/leejet/stable-diffusion.cpp, releases), `z_image_turbo-Q4_K.gguf` (huggingface.co/leejet/Z-Image-Turbo-GGUF), `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` (huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) e `ae.safetensors` (huggingface.co/Comfy-Org/z_image_turbo). São cerca de 6,7 GB e rodam numa placa de 4 GB.
+- O motor próprio não baixa nada: usa o Chromium do projeto. O antigo desenho pelo Z-Image Turbo (stable-diffusion.cpp, 6,7 GB de pesos em `modelos/`, de 1 a 4 min por cena) ficou como opção desligada: `"imagem_motor": "zimage"` no perfil ou `DARKOPS_IMAGEM_MOTOR=zimage` no `.env` (veja [docs/ilustrador.md](ilustrador.md)).
 
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 <!-- Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais -->

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180">
+  <path class="a" d="M10 140 V100 Q10 84 30 80 L110 72 L160 24 Q170 16 186 16 H290 Q306 16 316 26 L360 76 L400 84 Q414 88 414 104 V140 Z"/>
+  <path class="vd" d="M126 74 L170 32 H232 V74 Z"/>
+  <path class="vd" d="M246 32 H290 Q298 32 304 38 L340 74 H246 Z"/>
+  <rect class="hl n" x="30" y="92" width="360" height="8" rx="4"/>
+  <circle class="b" cx="100" cy="144" r="34"/>
+  <circle class="c" cx="100" cy="144" r="14"/>
+  <circle class="b" cx="320" cy="144" r="34"/>
+  <circle class="c" cx="320" cy="144" r="14"/>
+  <rect class="ac n" x="398" y="96" width="14" height="12" rx="3"/>
+  <rect class="sh n" x="10" y="126" width="404" height="14"/>
+</svg>

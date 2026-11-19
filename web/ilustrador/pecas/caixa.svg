@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 180">
+  <polygon class="a" points="10,50 60,10 190,10 140,50"/>
+  <rect class="a" x="10" y="50" width="130" height="130" rx="2"/>
+  <polygon class="a" points="140,50 190,10 190,140 140,180"/>
+  <polygon class="sh n" points="140,50 190,10 190,140 140,180"/>
+  <polyline class="ln" points="10,50 140,180"/>
+  <polyline class="ln" points="140,50 10,180"/>
+  <polygon class="hl n" points="30,46 64,18 170,18 136,46"/>
+</svg>

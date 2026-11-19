@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 160">
+  <path class="a" d="M20 90 Q20 70 60 66 H330 Q380 66 396 84 Q380 100 330 100 H60 Q20 100 20 90 Z"/>
+  <path class="b" d="M170 84 L250 84 L200 150 H170 Z"/>
+  <path class="b" d="M40 70 L20 10 H48 L90 66 Z"/>
+  <path class="b" d="M190 70 L230 40 H252 L236 70 Z"/>
+  <circle class="vd" cx="120" cy="80" r="5"/>
+  <circle class="vd" cx="142" cy="80" r="5"/>
+  <circle class="vd" cx="164" cy="80" r="5"/>
+  <circle class="vd" cx="186" cy="80" r="5"/>
+  <circle class="vd" cx="208" cy="80" r="5"/>
+  <circle class="vd" cx="230" cy="80" r="5"/>
+  <circle class="vd" cx="252" cy="80" r="5"/>
+  <circle class="vd" cx="274" cy="80" r="5"/>
+  <circle class="vd" cx="296" cy="80" r="5"/>
+  <path class="vd" d="M352 72 Q372 74 382 82 H352 Z"/>
+</svg>

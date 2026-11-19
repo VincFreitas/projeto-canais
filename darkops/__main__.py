@@ -667,6 +667,58 @@ def cmd_prancha_escrever(a):
     ok = [escrever(perfil, Path(r), refazer=a.refazer) for r in a.roteiros]
     sys.exit(0 if all(ok) else 1)
 
+def cmd_ilustrar(a):
+    """Desenha as cenas com 'ilustracao' de um roteiro pelo motor próprio, para conferir antes de produzir."""
+    from PIL import Image
+    from . import ilustrador
+    from .perfis import carregar as carregar_perfil
+    perfil = carregar_perfil()
+    roteiro = json.loads(Path(a.roteiro).read_text(encoding="utf-8"))
+    slug = roteiro.get("slug") or Path(a.roteiro).stem
+    estilo = roteiro.get("estilo") or perfil.dados.get("estilo") or "desenho2d"
+    pixel = int(roteiro.get("pixel") or perfil.dados.get("pixel") or 5) if estilo == "pixel" else 0
+    t = ilustrador.traco(perfil.dados, estilo, pixel, perfil.id)
+    quais = {int(x) for x in a.cenas.split(",")} if a.cenas else None
+    pedidos = [(i, c["ilustracao"]) for i, c in enumerate(roteiro["cenas"], 1)
+               if c.get("ilustracao") and (quais is None or i in quais)]
+    if not pedidos:
+        sys.exit("O roteiro não tem cenas com 'ilustracao'.")
+    largura, altura = (1920, 1080) if a.horizontal else (1080, 1920)
+    comps = ilustrador.compor(slug, [d for _, d in pedidos], roteiro.get("personagem", ""), altura / largura, t,
+                              refazer=a.refazer, claude=not a.simples)
+    pasta = config.SAIDA / f"{slug}-ilustracoes"
+    feitos = ilustrador.desenhar_varias([{"composicao": comps[d], "indice": i, "pasta": pasta, "largura": largura,
+                                          "altura": altura, "estilo": estilo, "semente": slug} for i, d in pedidos], t)
+    prontos = [f for f in feitos if f]
+    if prontos:  # folha de contato para conferir de uma vez
+        mini = [Image.open(f).convert("RGB").resize((216, 384) if altura > largura else (384, 216), Image.Resampling.NEAREST)
+                for f in prontos]
+        folha = Image.new("RGB", (min(len(mini), 6) * (mini[0].width + 8), -(-len(mini) // 6) * (mini[0].height + 8)), "black")
+        for k, im in enumerate(mini):
+            folha.paste(im, ((k % 6) * (im.width + 8), (k // 6) * (im.height + 8)))
+        folha.save(pasta / "folha.jpg", quality=88)
+        print(f"Folha de contato: {pasta / 'folha.jpg'}")
+    sys.exit(0 if len(prontos) == len(pedidos) else 1)
+
+
+def cmd_ilustracao(a):
+    """Uma imagem a partir de uma descrição, no traço do canal (para testar o motor)."""
+    from . import ilustrador
+    from .perfis import carregar as carregar_perfil
+    perfil = carregar_perfil()
+    estilo = a.estilo or perfil.dados.get("estilo") or "desenho2d"
+    t = ilustrador.traco(perfil.dados, estilo, int(perfil.dados.get("pixel") or 5) if estilo == "pixel" else 0, perfil.id)
+    largura, altura = (1920, 1080) if a.horizontal else (1080, 1920)
+    comp = ilustrador.compor("", [a.descricao], "", altura / largura, t, claude=not a.simples)[a.descricao]
+    destino = Path(a.saida) if a.saida else config.SAIDA / "ilustracao-teste"
+    feito = ilustrador.desenhar_varias([{"composicao": comp, "indice": 1, "pasta": destino if not a.saida else destino.parent,
+                                         "largura": largura, "altura": altura, "estilo": estilo, "semente": "teste"}], t)[0]
+    if feito and a.saida:
+        feito.replace(destino)
+        feito = destino
+    print(feito or "o desenho falhou")
+    sys.exit(0 if feito else 1)
+
 
 def cmd_estatisticas(_):
     from .estatisticas import coletar, totais
@@ -1190,6 +1242,22 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("roteiros", nargs="+", help="um ou mais roteiros JSON")
     s.add_argument("--refazer", action="store_true", help="reescreve mesmo se já existir")
     s.set_defaults(fn=cmd_prancha_escrever)
+
+    s = sub.add_parser("ilustrar", help="desenha as cenas de um roteiro pelo motor de ilustração próprio (para conferir)")
+    s.add_argument("roteiro", help="roteiro JSON com 'ilustracao' nas cenas")
+    s.add_argument("--cenas", help="só estas cenas, ex.: 1,5,9")
+    s.add_argument("--refazer", action="store_true", help="pede ao Claude a composição de novo")
+    s.add_argument("--simples", action="store_true", help="sem o Claude: composição pelas palavras da descrição")
+    s.add_argument("--horizontal", action="store_true", help="16:9 em vez de vertical")
+    s.set_defaults(fn=cmd_ilustrar)
+
+    s = sub.add_parser("ilustracao", help="uma imagem a partir de uma descrição, no traço do canal")
+    s.add_argument("descricao", help="a cena, de preferência em inglês, como o campo 'ilustracao' do roteiro")
+    s.add_argument("--estilo", help="pixel, desenho2d, anime, 3d, pintura, foto_antiga, sombrio ou realista")
+    s.add_argument("--saida", help="arquivo PNG de saída")
+    s.add_argument("--simples", action="store_true", help="sem o Claude")
+    s.add_argument("--horizontal", action="store_true", help="16:9 em vez de vertical")
+    s.set_defaults(fn=cmd_ilustracao)
 
     s = sub.add_parser("estatisticas", help="busca nas plataformas os números do canal e de cada vídeo")
     s.set_defaults(fn=cmd_estatisticas)

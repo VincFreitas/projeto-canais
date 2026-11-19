@@ -264,13 +264,30 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     usados: set = set()
     # dossiê com imagem de IA: só as cenas de impacto são desenhadas, já em paralelo com a narração
     ia_cenas, ia_pedidos = _plano_ia(roteiro, pixel, post), {}
+    # motor de ilustração próprio (ilustrador.py): traço do canal e, antes das cenas, a composição de todas as
+    # imagens de uma vez (Claude sem ferramentas, ou a simples) e o desenho de todas numa abertura do Chromium
+    from . import ilustrador
+    traco = ilustrador.traco(perfil.dados, estilo, pixel, perfil.id)
+    if estilo in visuais.ESTILOS_IA and visuais.motor_imagem(traco) != "zimage":
+        palco_roteiro = roteiro.get("palco") and not post and (pixel or str(roteiro["palco"]).endswith(".3d.js"))
+        pedidos_ilus: list[tuple[int, str]] = []
+        for k, c in enumerate(roteiro["cenas"], 1):
+            if c.get("arquivo") or not c.get("ilustracao") or (ia_cenas and k not in ia_cenas) \
+                    or (not ia_cenas and palco_roteiro):
+                continue
+            pedidos_ilus += [(k, c["ilustracao"])] + ([(k, c["ilustracao_depois"])] if c.get("ilustracao_depois") and
+                                                      not ia_cenas else [])
+        try:
+            ilustrador.preparar(roteiro, slug, pedidos_ilus, obra / "visuais", largura, altura, estilo, traco)
+        except Exception as erro:  # noqa: BLE001  (limite do Claude ou falha: cada cena ainda desenha a sua)
+            print(f"  preparo das ilustrações: {str(erro)[:200]}")
     if ia_cenas:
         from concurrent.futures import ThreadPoolExecutor
         desenhista = ThreadPoolExecutor(max_workers=1)  # a placa de vídeo só desenha um por vez
         for k in sorted(ia_cenas):
             ia_pedidos[k] = desenhista.submit(visuais.ilustracao_local, roteiro["cenas"][k - 1]["ilustracao"],
                                               roteiro.get("personagem", ""), k, obra / "visuais", largura, altura,
-                                              estilo, slug, pixel)
+                                              estilo, slug, pixel, traco)
         desenhista.shutdown(wait=False)
     # dossiê: as cenas se fundem na junção (sem a entrada pelo preto de cada cena)
     dossie = roteiro.get("tema_cards") == "dossie" and not post
@@ -312,10 +329,10 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
                 visual = ia_pedidos[fonte].result()
         elif palco is None and estilo in visuais.ESTILOS_IA and c.get("ilustracao") and not c.get("arquivo"):
             visual = visuais.ilustracao_local(c["ilustracao"], roteiro.get("personagem", ""), i, obra / "visuais",
-                                              largura, altura, estilo, slug, pixel)
+                                              largura, altura, estilo, slug, pixel, traco)
             if visual is not None and c.get("ilustracao_depois"):  # o mesmo objeto depois da mudança
                 depois_img = visuais.ilustracao_local(c["ilustracao_depois"], roteiro.get("personagem", ""), i,
-                                                      obra / "visuais", largura, altura, estilo, slug, pixel)
+                                                      obra / "visuais", largura, altura, estilo, slug, pixel, traco)
         # cena viva: câmera, partículas e etiquetas presas ao objeto (pixel art em tela cheia)
         viva = (visual is not None and pixel and not post and roteiro.get("cena_viva", True)
                 and visual.suffix.lower() in visuais.EXT_IMAGEM)

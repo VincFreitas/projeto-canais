@@ -19,7 +19,7 @@ Todos os comandos rodam na raiz do projeto, com `$env:PYTHONIOENCODING='utf-8'` 
 `.\.venv\Scripts\python.exe -m darkops --perfil <id> identidade <ação>`
 
 ## 1. Gerar e mostrar a prévia
-1. Se `identidade estado` não tiver `gerada`, rode `identidade gerar`. O fundo da capa é desenhado no PC (cerca de 3 min, com o stable-diffusion.cpp em `modelos/`); sem o gerador, sai um céu pixel.
+1. Se `identidade estado` não tiver `gerada`, rode `identidade gerar`. O fundo da capa é desenhado no PC pelo motor de ilustração próprio, no traço do canal (alguns segundos, sem modelo de IA; o Z-Image ficou como opção desligada); se o desenho falhar, sai um céu pixel.
 2. Mostre as artes em `perfis/<id>/marca/` (`capa-youtube.png`, `foto-perfil.png`, `marca-dagua.png`) com SendUserFile e os textos de `textos.json` (`bio_instagram`, até 150 caracteres, e `descricao_youtube`).
 3. Peça a aprovação com AskUserQuestion: "Pode aplicar" ou "Quero ajustar". Para ajustar, edite no Estúdio (aba Identidade: textos, título e subtítulo da capa) ou mude `textos.json` e rode `identidade gerar` de novo. Mudar algo **desfaz a aprovação**.
 

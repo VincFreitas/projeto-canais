@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">
+  <path class="a" d="M10 300 A290 159.5 0 0 1 590 300 Z"/>
+  <path class="b" d="M36 300 A264 145.20000000000002 0 0 1 564 300 Z"/>
+  <path class="a" d="M62 300 A238 130.9 0 0 1 538 300 Z"/>
+  <path class="b" d="M88 300 A212 116.60000000000001 0 0 1 512 300 Z"/>
+  <path class="a" d="M114 300 A186 102.30000000000001 0 0 1 486 300 Z"/>
+  <path class="b" d="M140 300 A160 88.0 0 0 1 460 300 Z"/>
+  <path class="a" d="M166 300 A134 73.7 0 0 1 434 300 Z"/>
+  <path class="b" d="M192 300 A108 59.400000000000006 0 0 1 408 300 Z"/>
+  <ellipse class="b" cx="300" cy="290" rx="90" ry="22"/>
+  <ellipse class="sh n" cx="300" cy="290" rx="70" ry="14"/>
+  <rect class="b" x="140" y="290" width="320" height="10"/>
+</svg>

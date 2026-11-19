@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 220">
+  <path class="ln" d="M40 30 Q60 0 80 30"/>
+  <path class="a" d="M20 50 L60 26 L100 50 Z"/>
+  <rect class="b" x="26" y="50" width="68" height="130"/>
+  <rect class="a" x="20" y="50" width="10" height="140"/>
+  <rect class="a" x="90" y="50" width="10" height="140"/>
+  <rect class="a" x="14" y="180" width="92" height="24" rx="4"/>
+  <circle class="ac n" cx="60" cy="120" r="20"/>
+</svg>

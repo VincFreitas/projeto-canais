@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 300">
+  <line class="ln" x1="70" y1="0" x2="70" y2="200"/>
+  <path class="a" d="M20 270 Q20 200 70 196 Q120 200 120 270 Z"/>
+  <ellipse class="b" cx="70" cy="272" rx="50" ry="10"/>
+  <rect class="a" x="62" y="186" width="16" height="14" rx="3"/>
+</svg>

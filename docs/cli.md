@@ -433,6 +433,38 @@ python -m darkops prancha-escrever <roteiros> [...] [opções]
 |---|---|
 | `<roteiros>` | um ou mais roteiros JSON |
 | `--refazer` | reescreve mesmo se já existir |
+### `ilustrar`
+
+Desenha as cenas de um roteiro pelo motor de ilustração próprio (para conferir). Grava as imagens e a folha de contato em `saida/<slug>-ilustracoes/`.
+
+```bash
+python -m darkops ilustrar <roteiro> [opções]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `<roteiro>` | roteiro JSON com 'ilustracao' nas cenas |
+| `--cenas` | só estas cenas, ex.: 1,5,9 |
+| `--refazer` | pede ao Claude a composição de novo |
+| `--simples` | sem o Claude: composição pelas palavras da descrição |
+| `--horizontal` | 16:9 em vez de vertical |
+
+### `ilustracao`
+
+Uma imagem a partir de uma descrição, no traço do canal.
+
+```bash
+python -m darkops ilustracao <descricao> [opções]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `<descricao>` | a cena, de preferência em inglês, como o campo 'ilustracao' do roteiro |
+| `--estilo` | pixel, desenho2d, anime, 3d, pintura, foto_antiga, sombrio ou realista |
+| `--saida` | arquivo PNG de saída |
+| `--simples` | sem o Claude |
+| `--horizontal` | 16:9 em vez de vertical |
+
 
 ### `descricao`
 
