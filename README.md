@@ -24,13 +24,13 @@ Fábrica de canais de vídeo sem rosto que **roda no seu próprio PC**. Pesquisa
 
 <br clear="left">
 
-| Números reais (26 de novembro de 2026, pelas APIs oficiais) | YouTube | Instagram |
+| Números reais (29 de novembro de 2026, pelas APIs oficiais) | YouTube | Instagram |
 |---|---|---|
 | Vídeos publicados | 28 | 28 |
-| Visualizações | 19.046 | 8.051 |
-| Curtidas | 617 | 145 |
+| Visualizações | 19.079 | 8.059 |
+| Curtidas | 618 | 145 |
 | Inscritos e seguidores | 47 | 7 |
-| Vídeo mais visto | 1.372 visualizações | 1.274 visualizações |
+| Vídeo mais visto | 1.374 visualizações | 1.274 visualizações |
 
 O canal nasceu em 20 de outubro de 2026, então tinha cinco semanas nessa contagem. São números de um canal novo, sem anúncio pago e sem compra de seguidores, e mostram o app funcionando do jeito que ele foi feito para funcionar. Quanto custou cada vídeo está em [Perguntas frequentes](#perguntas-frequentes).
 
