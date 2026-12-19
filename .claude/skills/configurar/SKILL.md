@@ -14,6 +14,7 @@ No Claude Code:
 - YouTube e Instagram (passos 5 e 6): com o Claude no Chrome, rode a skill `/conectar-contas <canal>`, que faz as telas de configuração e as conexões no Chrome da pessoa; com ela ficam só criar a conta, senha, códigos, CAPTCHA e a chave secreta da Meta.
 - Identidade visual (passo 7b): rode a skill `/identidade-visual <canal>` e aplique pelo navegador interno, só depois da aprovação.
 - Pesquisa e roteiros (passo 7): `/pesquisar-nicho <nicho>` e `/escrever-roteiro <ideia>`.
+- App instalável (opcional, depois da instalação): ofereça o programa com janela, bandeja, avisos e atualização sozinha. A pessoa baixa o instalador do último release do GitHub (`-setup.exe`, `.dmg`, `.deb` ou AppImage) e roda; o app acha a pasta do projeto sozinho. Para compilar no PC, `desktop --preparar` e `desktop --compilar` (Rust e MinGW em `dados/apps`, nada no AppData). Detalhes em [docs/app-instalavel.md](../../../docs/app-instalavel.md).
 - Confira cada etapa com `.\.venv\Scripts\python.exe -m darkops progresso` (ou `--json`).
 
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->

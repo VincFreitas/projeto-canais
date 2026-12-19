@@ -10,6 +10,7 @@ O app é um pacote Python (`darkops/`) com três portas de entrada que chamam o 
 |---|---|---|
 | CLI (`python -m darkops <comando>`, `dark.ps1`, `dark.sh`) | `darkops/__main__.py`: um subcomando por tarefa, saída em texto ou JSON | você, o n8n, o GitHub Actions, as skills |
 | Estúdio (`python -m darkops estudio`) | `darkops/estudio/`: painel Flask em `http://127.0.0.1:8765` | você, no navegador |
+| App instalável (`desktop/`, Tauri 2) | casca em Rust que abre o Estúdio numa janela, com bandeja, avisos e atualização assinada; `darkops/desktop.py` compila e dá a rota `/desktop.json` | você, pelo ícone do programa |
 | Servidor MCP (`python -m darkops mcp`) | `darkops/mcp_servidor.py`: JSON-RPC pela entrada padrão | qualquer IA com MCP (só lê e prepara) |
 
 O Estúdio não publica nem produz dentro do próprio processo: cada tarefa pesada roda como um processo da CLI (`_iniciar_job`), o mesmo comando que o n8n usa. Assim, o que funciona no Estúdio funciona na automação, e uma falha numa tarefa não derruba o painel.
@@ -88,6 +89,7 @@ flowchart LR
 | `seguranca.py` | `ocultar()` (esconde token em toda mensagem) e `link_publico()` (link colado só da internet) |
 | `ambiente.py` | Modo do Estúdio (local; servidor preparado e bloqueado), cookies e origens aceitas |
 | `integridade.py`, `terceiros.py`, `ferramentas.py` | Integridade e segurança, atualizações autônomas com conferência e volta, ferramentas novas |
+| `desktop.py`, `desktop_release.py` | App instalável: estado da bandeja (`/desktop.json`), Rust e MinGW em `dados/apps`, ícones, chave do updater, compilação e `latest.json` do release |
 | `app.py`, `apps.py`, `instalacao.py`, `n8n_lancador.py` | Atalhos, atualização do app, programas em `dados/apps/`, workflow do n8n e o lançador fora do Windows |
 | `autoria.py`, `vitrine.py`, `repositorio.py`, `custos.py` | Créditos e versão, números do canal de teste no README, manutenção do repositório e custo da IA por vídeo |
 

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principal",
+  "description": "Nenhuma permissão: a janela só mostra a tela de abertura e o Estúdio (endereço remoto, sem IPC). Bandeja, avisos, atualização e escolha de pasta rodam no Rust.",
+  "windows": ["principal"],
+  "permissions": []
+}

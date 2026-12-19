@@ -928,6 +928,17 @@ def versao_json():
     return jsonify({"versao": __version__})
 
 
+@app.get("/desktop.json")
+def desktop_json():
+    """O que o app instalável (desktop/, Tauri) mostra na bandeja e transforma em aviso do sistema: versão, agendador,
+    próxima postagem e, por canal, quantos vídeos saíram e a última falha. Só leitura; as travas de cima valem igual
+    (outro site não lê: sem CORS e com Cross-Origin-Resource-Policy same-origin)."""
+    from .. import desktop
+    resposta = jsonify(desktop.estado(_proximos_horarios))
+    resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
 # ---------- aplicativo instalável (PWA): manifesto e service worker na raiz, para valer no Estúdio inteiro ----------
 
 @app.get("/manifest.webmanifest")

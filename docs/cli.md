@@ -51,6 +51,25 @@ python -m darkops atalhos [opções]
 | `--barra-de-tarefas` | cria no Menu Iniciar e explica como fixar |
 | `--remover` | apaga os atalhos criados |
 
+### `desktop`
+
+O app instalável (Tauri): prepara o Rust, compila o instalador e assina a versão. Sem argumento, sincroniza a versão do app com a do projeto e mostra os instaladores já compilados. Detalhes em [app-instalavel.md](app-instalavel.md).
+
+```bash
+python -m darkops desktop [opções]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `--preparar` | Rust e MinGW em dados/apps e o CLI do Tauri em desktop/ |
+| `--icones` | refaz os ícones do app a partir da logo |
+| `--chave` | cria a chave que assina as versões novas (só uma vez) |
+| `--enviar-chave` | põe a chave no segredo do GitHub (pelo gh, sem mostrar) |
+| `--compilar` | compila o app e o instalador |
+| `--pacote` `<formato>` | formato do instalador (nsis, msi, app, dmg, deb, appimage) |
+| `--latest` `<PASTA> <VERSAO>` | grava o latest.json do updater (release) |
+| `--notas` `<texto>` | texto da versão no latest.json |
+
 ### `diagnostico`
 
 O que está pronto e o que falta configurar.

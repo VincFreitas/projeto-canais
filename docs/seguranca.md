@@ -24,6 +24,7 @@ Estas são as proteções em vigor e o motivo de cada uma.
 - O Estúdio tem um único cookie, o de sessão (avisos entre telas), necessário: `HttpOnly`, `SameSite=Strict` e sem validade; a chave muda a cada abertura. A configuração sai de `darkops/ambiente.py`.
 - `DARKOPS_AMBIENTE=servidor` deixa pronta a configuração de um futuro modo hospedado (chave fixa em `DARKOPS_CHAVE_SECRETA`, cookie `__Host-` só por HTTPS, origens em `DARKOPS_ORIGENS`), mas o Estúdio **se recusa a abrir** nesse modo. A lista do que falta antes de liberar está em [app-e-site.md](app-e-site.md).
 - O service worker do aplicativo instalável (`/sw.js`) só guarda CSS e ícones; páginas e ações sempre vão ao Estúdio, e nada de POST passa por ele.
+- O app instalável (Tauri, `desktop/`) abre o Estúdio na mesma origem do navegador (`http://127.0.0.1:8765`), por isso nenhuma trava mudou e nenhuma origem foi acrescentada. As capabilities são vazias, não há o plugin `shell` e a página do Estúdio é endereço remoto, sem acesso ao IPC. A janela só navega no Estúdio daquela porta; link de fora vai para o navegador do sistema, e só `http` ou `https`. A rota `/desktop.json` é só leitura e passa pelas mesmas travas, sem CORS. A chave que assina as atualizações fica em `credenciais/` (cofre) e no segredo do GitHub, nunca no pacote. Detalhes em [app-instalavel.md](app-instalavel.md).
 - O site (`site/`) não usa cookies opcionais; `site/consentimento.js` só libera um script opcional depois do consentimento.
 
 ### Programas baixados pelo instalador (`instalar.ps1`, `darkops/apps.py`)

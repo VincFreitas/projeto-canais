@@ -73,6 +73,8 @@ Depois, os comandos são `./dark.sh <comando>`.
 
 No Linux, o Chromium do palco pode pedir as bibliotecas do sistema: `sudo .venv/bin/python -m playwright install-deps chromium`. O comando usa `sudo`, então quem roda é a pessoa.
 
+**App instalável (opcional):** depois da instalação, a pessoa pode usar o Projeto Canais como programa, com janela própria, ícone na bandeja, avisos do sistema e atualização sozinha. O instalador sai no release do GitHub (`-setup.exe` no Windows, `.dmg` no macOS, `.deb` ou AppImage no Linux) e acha a pasta do projeto sozinho. O Estúdio pelo navegador e pelo atalho continua igual. Detalhes, segurança e como compilar: [app-instalavel.md](app-instalavel.md).
+
 **Qualquer IA:** `python -m darkops mcp-configurar` liga o servidor MCP do app no Claude Code, Codex, Gemini CLI, Cursor e VS Code/Copilot.
 
 ## 3. Login do Claude Code (com a pessoa)

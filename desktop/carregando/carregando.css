@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 */
+/* Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais */
+:root { --fundo: #f6f5f2; --texto: #1d1b18; --suave: #5f5a52; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --fundo: #161513; --texto: #f2efe9; --suave: #b3ada3; } }
+html, body { height: 100%; margin: 0; }
+body { background: var(--fundo); color: var(--texto); font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+       display: grid; place-items: center; }
+main { text-align: center; padding: 24px; }
+.logo { border-radius: 22px; animation: girar 2.4s cubic-bezier(.65, 0, .35, 1) infinite; }
+h1 { font-size: 22px; margin: 18px 0 6px; letter-spacing: .01em; }
+#status { color: var(--suave); margin: 0; max-width: 34em; }
+#status.erro { color: #b3261e; }
+@media (prefers-color-scheme: dark) { #status.erro { color: #ff8a80; } }
+@keyframes girar { 0%, 30% { transform: rotate(0); } 70%, 100% { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .logo { animation: none; } }

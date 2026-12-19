@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Projeto Canais",
+  "version": "0.74.0",
+  "identifier": "io.github.vincfreitas.projetocanais",
+  "build": {
+    "frontendDist": "../carregando"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "freezePrototype": true,
+      "capabilities": [
+        "principal"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "useLocalToolsDir": true,
+    "publisher": "Vinicius Freitas",
+    "homepage": "https://github.com/VincFreitas/projeto-canais",
+    "copyright": "Vinicius Freitas · PolyForm Shield 1.0.0",
+    "category": "Productivity",
+    "shortDescription": "Pesquisa, produção e postagem de canais de vídeo sem rosto",
+    "longDescription": "O Estúdio do Projeto Canais numa janela própria, com ícone na bandeja, avisos do sistema e atualização sozinha.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": [
+          "pt-BR",
+          "en-US"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDczREY0NjlGMUIyRDkzM0IKUldRN2t5MGJuMGJmY3h6cFlIV05RR0FSMDFBejIxUU9mcWRTRnlBckxISVByMld1SC90cy9HYWMK",
+      "endpoints": [
+        "https://github.com/VincFreitas/projeto-canais/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

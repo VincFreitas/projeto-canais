@@ -112,3 +112,9 @@ dados/cofre.chave
 .vscode/mcp.json
 .gemini/settings.json
 .codex/config.toml
+
+# app instalável (desktop/, Tauri): compilação, CLI do Tauri e esquemas gerados ficam no PC
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+dados/tauri-chave-tmp/

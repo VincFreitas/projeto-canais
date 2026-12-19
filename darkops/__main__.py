@@ -459,6 +459,33 @@ def cmd_atalhos(a):
         print(linha)
 
 
+def cmd_desktop(a):
+    from . import desktop
+    if a.preparar:
+        for linha in desktop.preparar():
+            print(linha)
+    if a.icones:
+        print(f"ícones em {desktop.icones()}")
+    if a.chave:
+        print(desktop.gerar_chave())
+    if a.enviar_chave:
+        print(desktop.enviar_chave())
+    if a.compilar:
+        for arquivo in desktop.compilar(a.pacote or None):
+            print(arquivo)
+    if a.latest:
+        pasta, versao = Path(a.latest[0]), a.latest[1]
+        dados = desktop.latest_json(pasta, versao, a.notas or "")
+        destino = pasta / "latest.json"
+        destino.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(destino)
+    if not any((a.preparar, a.icones, a.chave, a.enviar_chave, a.compilar, a.latest)):
+        print(f"versão do app: {desktop.sincronizar_versao()}")
+        print("chave do updater: " + ("em credenciais/" if desktop.CHAVE.exists() else "falta (--chave)"))
+        for arquivo in desktop.instaladores():
+            print(arquivo)
+
+
 def cmd_atualizar(a):
     from .app import atualizar, verificar
     if a.verificar:
@@ -1175,6 +1202,17 @@ def criar_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("abrir", help="abre o Estúdio (o que o atalho da Área de Trabalho roda)")
     s.set_defaults(fn=cmd_abrir)
+
+    s = sub.add_parser("desktop", help="o app instalável (Tauri): prepara o Rust, compila o instalador e assina a versão")
+    s.add_argument("--preparar", action="store_true", help="Rust e MinGW em dados/apps e o CLI do Tauri em desktop/")
+    s.add_argument("--icones", action="store_true", help="refaz os ícones do app a partir da logo")
+    s.add_argument("--chave", action="store_true", help="cria a chave que assina as versões novas (só uma vez)")
+    s.add_argument("--enviar-chave", action="store_true", help="põe a chave no segredo do GitHub (pelo gh, sem mostrar)")
+    s.add_argument("--compilar", action="store_true", help="compila o app e o instalador")
+    s.add_argument("--pacote", action="append", help="formato do instalador (nsis, msi, app, dmg, deb, appimage)")
+    s.add_argument("--latest", nargs=2, metavar=("PASTA", "VERSAO"), help="grava o latest.json do updater (release)")
+    s.add_argument("--notas", help="texto da versão no latest.json")
+    s.set_defaults(fn=cmd_desktop)
 
     s = sub.add_parser("atalhos", help="cria (ou remove) os atalhos do Projeto Canais no Windows")
     s.add_argument("--area-de-trabalho", action="store_true", help="atalho na Área de Trabalho")

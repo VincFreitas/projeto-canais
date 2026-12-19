@@ -145,7 +145,7 @@ def desenhar_logos() -> list[Path]:
     raiz = config.RAIZ
     feitos = [desenhar_icone()]
     for caminho in (raiz / "assets" / "logo.svg", raiz / "site" / "img" / "icone.svg",
-                    raiz / "darkops" / "estudio" / "static" / "logo.svg"):
+                    raiz / "darkops" / "estudio" / "static" / "logo.svg", raiz / "desktop" / "carregando" / "logo.svg"):
         caminho.write_text(logo_svg(), encoding="utf-8")
         feitos.append(caminho)
     for n in (192, 512):

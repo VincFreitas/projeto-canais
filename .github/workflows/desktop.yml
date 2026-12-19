@@ -1,0 +1,129 @@
+# App instalável do Projeto Canais (Tauri 2, pasta desktop/): compila o instalador no Windows, no macOS e no Linux,
+# assina cada versão para o updater e publica um release v<versão> com o latest.json que os apps instalados leem.
+# Roda quando a casca (desktop/) muda na main com uma versão que ainda não tem release, ou à mão. O repositório só
+# aceita ações do próprio GitHub, então o Tauri roda pelo CLI do projeto (npm ci em desktop/), sem a tauri-action.
+# Precisa do segredo TAURI_SIGNING_PRIVATE_KEY (a chave de credenciais/tauri-atualizacao.key, que o dono envia com
+# python -m darkops desktop --enviar-chave).
+name: desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop
+  cancel-in-progress: false
+
+jobs:
+  versao:
+    runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.v.outputs.versao }}
+      novo: ${{ steps.v.outputs.novo }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao=$(python3 -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('darkops/__init__.py', encoding='utf-8').read())[1])")
+          conf=$(python3 -c "import json;print(json.load(open('desktop/src-tauri/tauri.conf.json', encoding='utf-8'))['version'])")
+          if [ "$versao" != "$conf" ]; then echo "tauri.conf.json está na $conf e o app na $versao: rode python -m darkops desktop"; exit 1; fi
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          if gh release view "v$versao" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "novo=nao" >> "$GITHUB_OUTPUT"; else echo "novo=sim" >> "$GITHUB_OUTPUT"; fi
+
+  compilar:
+    needs: versao
+    if: needs.versao.outputs.novo == 'sim'
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            pacotes: nsis,msi
+          - os: macos-latest
+            pacotes: app,dmg
+          - os: ubuntu-22.04
+            pacotes: deb,appimage
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Bibliotecas do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Rust
+        shell: bash
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Compilar e assinar
+        shell: bash
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "falta o segredo TAURI_SIGNING_PRIVATE_KEY (python -m darkops desktop --enviar-chave)"; exit 1; fi
+          npm ci --no-audit --no-fund
+          (cd src-tauri && cargo test --locked)
+          npx tauri build --bundles ${{ matrix.pacotes }}
+      - name: Juntar os arquivos
+        shell: bash
+        run: |
+          mkdir -p pacote
+          find desktop/src-tauri/target/release/bundle -type f \( -name "*-setup.exe" -o -name "*-setup.exe.sig" -o -name "*.msi" -o -name "*.msi.sig" -o -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.AppImage.sig" \) | while read -r f; do
+            nome=$(basename "$f" | tr ' ' '-')
+            case "$nome" in *.app.tar.gz|*.app.tar.gz.sig) nome="${nome/.app.tar.gz/_aarch64.app.tar.gz}";; esac
+            cp "$f" "pacote/$nome"
+          done
+          ls -la pacote
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pacote-${{ matrix.os }}
+          path: pacote/
+          if-no-files-found: error
+
+  publicar:
+    needs: [versao, compilar]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          path: pacote
+          merge-multiple: true
+      - name: latest.json e release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.versao.outputs.versao }}
+        run: |
+          python3 - <<'PY'
+          import importlib.util, json, os
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("desktop_release", "darkops/desktop_release.py")
+          modulo = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(modulo)
+          pasta = Path("pacote")
+          dados = modulo.latest_json(pasta, os.environ["VERSAO"], repo=os.environ["GITHUB_REPOSITORY"])
+          (pasta / "latest.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps({k: v["url"] for k, v in dados["platforms"].items()}, indent=2))
+          PY
+          gh release create "v$VERSAO" pacote/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Projeto Canais $VERSAO" \
+            --notes "App instalável do Projeto Canais $VERSAO. Windows: o -setup.exe (ou o .msi). macOS: o .dmg. Linux: o .deb ou o .AppImage. O app precisa da pasta do projeto instalada (veja docs/app-instalavel.md) e se atualiza sozinho."

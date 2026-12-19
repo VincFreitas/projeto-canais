@@ -1,0 +1,13 @@
+{
+  "name": "projeto-canais-desktop",
+  "private": true,
+  "version": "0.74.0",
+  "description": "Projeto Canais como aplicativo instalável (Tauri 2): a casca que abre o Estúdio",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}
