@@ -143,6 +143,8 @@ class AppInstalavel(unittest.TestCase):
         self.assertEqual(set(acoes), {"actions"})
         self.assertIn("secrets.TAURI_SIGNING_PRIVATE_KEY", texto)
         self.assertIn("contents: read", texto)
+        # o release leva só os arquivos do app (no 0.74.0 foram junto as ferramentas linuxdeploy do bundle do Linux)
+        self.assertIn('-type f -name "Projeto Canais*"', texto)
 
 
 if __name__ == "__main__":

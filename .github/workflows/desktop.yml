@@ -82,7 +82,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p pacote
-          find desktop/src-tauri/target/release/bundle -type f \( -name "*-setup.exe" -o -name "*-setup.exe.sig" -o -name "*.msi" -o -name "*.msi.sig" -o -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.AppImage.sig" \) | while read -r f; do
+          # só os arquivos do app ("Projeto Canais..."): o bundle do Linux guarda também as ferramentas linuxdeploy
+          find desktop/src-tauri/target/release/bundle -type f -name "Projeto Canais*" \( -name "*-setup.exe" -o -name "*-setup.exe.sig" -o -name "*.msi" -o -name "*.msi.sig" -o -name "*.dmg" -o -name "*.app.tar.gz" -o -name "*.app.tar.gz.sig" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.AppImage.sig" \) | while read -r f; do
             nome=$(basename "$f" | tr ' ' '-')
             case "$nome" in *.app.tar.gz|*.app.tar.gz.sig) nome="${nome/.app.tar.gz/_aarch64.app.tar.gz}";; esac
             cp "$f" "pacote/$nome"
