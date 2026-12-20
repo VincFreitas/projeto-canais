@@ -451,6 +451,47 @@ python -m darkops prancha-escrever <roteiros> [...] [opções]
 |---|---|
 | `<roteiros>` | um ou mais roteiros JSON |
 | `--refazer` | reescreve mesmo se já existir |
+### `bonecos-testar`
+
+Monta e confere os bonecos de um roteiro (canal com `"motor_cena": "bonecos"`) sem gravar vídeo e grava a folha de contato. Imprime `PROBLEMA:` e `AVISO:`; sai com erro se houver problema.
+
+```bash
+python -m darkops bonecos-testar <roteiro> [--coreografia <arquivo>]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `<roteiro>` | roteiro JSON de canal com motor_cena bonecos |
+| `--coreografia` | coreografia JSON a testar no lugar de `cenas/<slug>.bonecos.json` |
+
+Exemplo (a demonstração refeita por JSON): `python -m darkops bonecos-testar roteiros/exemplo-bonecos.json --coreografia tests/dados/bonecos/exemplo-bonecos.bonecos.json`.
+
+### `bonecos-escrever`
+
+Pede ao Claude a coreografia dos bonecos (`cenas/<slug>.bonecos.json`) de roteiros já escritos.
+
+```bash
+python -m darkops bonecos-escrever <roteiros> [...] [opções]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `<roteiros>` | um ou mais roteiros JSON |
+| `--refazer` | reescreve mesmo se já existir |
+
+### `elenco`
+
+Mostra, cria ou refaz o elenco fixo do canal de bonecos (`perfis/<id>/elenco.json`, de 4 a 6 personagens com voz própria). O elenco novo espera a aprovação do dono na aba Elenco do Estúdio.
+
+```bash
+python -m darkops --perfil <id> elenco [--criar | --refazer | --mostrar]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `--criar` | pede ao Claude o elenco se o canal não tiver |
+| `--refazer` | pede ao Claude um elenco novo no lugar do atual |
+| `--mostrar` | só mostra o elenco (o padrão) |
 
 ### `ilustrar`
 

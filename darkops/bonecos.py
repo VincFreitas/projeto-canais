@@ -116,7 +116,17 @@ def validar_personagem(p: dict) -> list[str]:
     return probs
 
 
+def elenco_do_video(roteiro: dict, elenco: dict | None) -> dict | None:
+    """O elenco que vale no vídeo: o do próprio roteiro ("elenco", usado pelo exemplo e por vídeo avulso) ou o do
+    canal."""
+    proprio = roteiro.get("elenco")
+    if isinstance(proprio, dict) and isinstance(proprio.get("personagens"), list) and proprio["personagens"]:
+        return proprio
+    return elenco
+
+
 def _ids_personagens(roteiro: dict, elenco: dict | None) -> set[str]:
+    elenco = elenco_do_video(roteiro, elenco)
     pessoas = list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
     return {p["id"] for p in pessoas if isinstance(p, dict) and isinstance(p.get("id"), str)}
 
@@ -158,7 +168,8 @@ def validar(coreo: dict, roteiro: dict, elenco: dict | None) -> tuple[list[str],
     probs += [f"campo desconhecido {c!r}" for c in sorted(set(coreo) - COREO_CAMPOS)]
     if coreo.get("versao") != VERSAO:
         probs.append(f"versao deve ser {VERSAO}")
-    for p in roteiro.get("convidados") or []:
+    proprio = elenco_do_video(roteiro, None) or {}
+    for p in list(proprio.get("personagens") or []) + list(roteiro.get("convidados") or []):
         probs += validar_personagem(p)
     if len(roteiro.get("convidados") or []) > CONVIDADOS_MAX:
         probs.append(f"no máximo {CONVIDADOS_MAX} convidado por vídeo")
@@ -298,11 +309,16 @@ def _achar(palavras_cena: list[dict], palavra, ocorrencia: int = 1) -> float | N
         return None
     vistas = 0
     for p in palavras_cena or []:
-        if _norm(p.get("palavra", "")) == alvo:
+        if _norm(_falada(p)) == alvo:
             vistas += 1
             if vistas == ocorrencia:
                 return float(p.get("inicio", 0.0))
     return None
+
+
+def _falada(p: dict) -> str:
+    """A palavra falada: a narração (narracao.narrar) grava em "texto"; os dados da página usam "palavra"."""
+    return str(p.get("palavra") or p.get("texto") or "")
 
 
 def instante(palavras: list[list[dict]], inicios: list[float], cena: int, palavra, ocorrencia: int = 1
@@ -508,6 +524,7 @@ def elenco_criar(perfil, refazer: bool = False) -> dict:
 def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str) -> dict[str, str]:
     """quem -> voz: o narrador com a voz do canal; cada personagem e convidado com a sua."""
     vozes = {NARRADOR: voz_narrador}
+    elenco = elenco_do_video(roteiro, elenco)
     for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or []):
         if isinstance(p, dict) and p.get("id") and p.get("voz"):
             vozes[p["id"]] = p["voz"]
@@ -635,6 +652,7 @@ def dados(roteiro: dict, coreo: dict, elenco: dict | None, falas: list[tuple[lis
         inicios.append(round(t, 4)); t += float(dur)
     total = round(t, 4)
     palavras = [list(p) for p, _ in falas]
+    elenco = elenco_do_video(roteiro, elenco)
     pessoas = [p for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
                if isinstance(p, dict) and isinstance(p.get("id"), str)]
     personagens = {p["id"]: {"nome": p.get("nome", p["id"]), "aparencia": dict(p.get("aparencia") or {})} for p in pessoas}
@@ -645,7 +663,7 @@ def dados(roteiro: dict, coreo: dict, elenco: dict | None, falas: list[tuple[lis
     for i, c in enumerate((roteiro.get("cenas") or [])[:len(falas)]):
         ini, dur = inicios[i], float(falas[i][1])
         quem = c.get("quem") if c.get("quem") in personagens else NARRADOR
-        ps = [{"palavra": str(p.get("palavra", "")), "inicio": round(ini + float(p.get("inicio", 0)), 4),
+        ps = [{"palavra": _falada(p), "inicio": round(ini + float(p.get("inicio", 0)), 4),
                "fim": round(ini + float(p.get("fim", 0)), 4)} for p in palavras[i]]
         cenas.append({"ini": ini, "dur": round(dur, 4), "quem": quem, "texto": str(c.get("texto", "")), "palavras": ps})
     acoes, avisos = instantes(coreo, palavras, inicios)
@@ -932,12 +950,13 @@ def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
             t = (ps[0]["inicio"] + ps[-1]["fim"]) / 2 if ps else c["ini"] + c["dur"] / 2
             plano = max((p for p in planos if p["ini"] <= t), key=lambda p: p["ini"], default={})
             caixas = pg.evaluate("t => window.__bonecos.caixas(t)", t)
+            rostos = pg.evaluate("t => window.__bonecos.caixas(t, 'rosto')", t)
             quem = c.get("quem")
-            if quem and quem != NARRADOR and not _alvo_objeto(plano):
-                if quem not in caixas:
+            if quem and quem != NARRADOR and not _alvo_objeto(plano):   # braço fora num close é normal; o rosto não
+                if quem not in rostos:
                     problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala e não está no plano")
-                elif fora_do_quadro(caixas[quem], largura, altura):
-                    problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala fora do quadro ou cortado")
+                elif fora_do_quadro(rostos[quem], largura, altura):
+                    problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala com o rosto fora do quadro ou cortado")
             ids = list(caixas)
             for i, a in enumerate(ids):
                 for b in ids[i + 1:]:
@@ -956,3 +975,177 @@ def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
                 quadros.append((t, pg.screenshot(type="jpeg", quality=80)))
             _folha(quadros, d, Path(folha))
     return {"problemas": list(dict.fromkeys(problemas)), "avisos": list(dict.fromkeys(avisos))}
+
+
+# ------------------------------------------------------------------------------------------------ produção
+
+SONS = {"pula": "pop", "chicote": "whoosh", "efeito": "impacto"}
+
+
+def _efeitos(d: dict) -> list[tuple[float, str]]:
+    """Efeitos sonoros [(segundo, som)]: pop no pulo, whoosh no chicote, impacto no efeito especial."""
+    sons = [(round(float(a["t"]), 3), SONS["pula"]) for a in d.get("acoes") or [] if a.get("gesto") == "pula"]
+    sons += [(round(max(0.0, float(p["ini"]) - .12), 3), SONS["chicote"]) for p in d.get("planos") or [] if p.get("chicote")]
+    if d.get("efeito"):
+        sons.append((round(float(d["efeito"]["t"]), 3), SONS["efeito"]))
+    return sorted(sons)
+
+
+def _duracao_wav(arq: Path) -> float:
+    import wave
+    try:
+        with wave.open(str(arq)) as w:
+            return w.getnframes() / w.getframerate()
+    except (wave.Error, EOFError):
+        from .render import duracao
+        return duracao(arq)
+
+
+def _coreografia(roteiro: dict, slug: str, elenco: dict | None, arq: Path | None = None) -> tuple[dict, list[str]]:
+    """A coreografia do arquivo (cenas/<slug>.bonecos.json ou `arq`) se passar na validação; senão a simples, com o
+    motivo nos avisos."""
+    import json
+    arq = Path(arq) if arq else arquivo(slug)
+    if not arq.exists():
+        return simples(roteiro, elenco), [f"sem {arq.name}: coreografia simples"]
+    try:
+        coreo = json.loads(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as erro:
+        return simples(roteiro, elenco), [f"{arq.name} não abre ({erro}): coreografia simples"]
+    probs, avisos = validar(coreo, roteiro, elenco)
+    if probs:
+        return simples(roteiro, elenco), [f"{arq.name} recusada, coreografia simples: " + "; ".join(probs[:5])]
+    return coreo, avisos
+
+
+def _aparencia(roteiro: dict, aparencia: dict | None) -> dict:
+    ap = dict(aparencia or {})
+    for k in ("cor_marca", "cor_fundo_marca", "legenda_cor", "legenda_fonte"):
+        if roteiro.get(k) and not ap.get(k):
+            ap[k] = roteiro[k]
+    return ap
+
+
+def _juntar_audio(mudo: Path, audios: list[tuple[Path, float]], total: float, saida: Path) -> None:
+    """Narração contínua (cada fala seguida do silêncio até a próxima) sobre o vídeo mudo."""
+    import subprocess
+
+    from .render import FFMPEG, FPS
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    narr = saida.with_name("bonecos-narracao.wav")
+    args = [FFMPEG, "-hide_banner", "-loglevel", "error", "-y"]
+    for a, _ in audios:
+        args += ["-i", str(a)]
+    filtros = "".join(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur={dur:.3f}[a{k}];"
+                      for k, (_, dur) in enumerate(audios))
+    filtros += "".join(f"[a{k}]" for k in range(len(audios))) + f"concat=n={len(audios)}:v=0:a=1[s]"
+    subprocess.run(args + ["-filter_complex", filtros, "-map", "[s]", str(narr)], check=True)
+    subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-i", str(mudo), "-i", str(narr),
+                    "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                    "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    "-t", f"{total:.3f}", str(saida)], check=True)
+
+
+def _narrar_todas(roteiro: dict, narrar, vozes: dict[str, str], pausa_padrao: float):
+    falas, audios = [], []
+    for i, c in enumerate(roteiro["cenas"], 1):
+        print(f"narração {i}/{len(roteiro['cenas'])}", flush=True)
+        audio, palavras = narrar(i, c, vozes.get(c.get("quem") or NARRADOR) or vozes.get(NARRADOR))
+        dur = _duracao_wav(audio) + float(c.get("pausa", pausa_padrao))
+        falas.append((palavras, dur))
+        audios.append((audio, dur))
+    return falas, audios
+
+
+def _relatorio(rel: dict, destino: Path) -> None:
+    import json
+    for a in rel["avisos"][:20]:
+        print(f"  aviso: {a}")
+    for a in rel["problemas"][:20]:
+        print(f"  conferência: {a}")
+    destino.write_text(json.dumps(rel, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def produzir(roteiro: dict, slug: str, obra: Path, narrar, pausa_padrao: float, vozes: dict[str, str],
+             elenco: dict | None = None, aparencia: dict | None = None) -> tuple[Path, list[float], list]:
+    """Narração (cada fala na voz de quem fala) + coreografia + render. Devolve o vídeo com a narração (uma "cena"
+    só para render.juntar), a duração de cada cena e os efeitos sonoros [(segundo, som)].
+    narrar(i, cena, voz) -> (áudio, palavras)."""
+    from . import config
+    obra = Path(obra)
+    elenco = elenco_do_video(roteiro, elenco)
+    largura, altura = config.FORMATOS[roteiro.get("formato", "vertical")]
+    falas, audios = _narrar_todas(roteiro, narrar, vozes, pausa_padrao)
+    coreo, avisos = _coreografia(roteiro, slug, elenco)
+    d, total = dados(roteiro, coreo, elenco, falas, _aparencia(roteiro, aparencia), slug=slug)
+    d["avisos"] = avisos + d["avisos"]
+    d["vozes"] = {q: v for q, v in vozes.items() if any(c.get("quem") == q for c in roteiro["cenas"])}
+    pasta = montar(obra / "bonecos", d, total, largura, altura)
+    d = {**d, "largura": largura, "altura": altura, "duracao": total}
+    print("conferindo os bonecos", flush=True)
+    rel = conferir(pasta.parent, d, folha=obra / "bonecos-folha.jpg")
+    _relatorio(rel, obra / "bonecos-conferencia.json")
+    print("desenhando os bonecos", flush=True)
+    mudo = obra / "bonecos-mudo.mp4"
+    renderizar(pasta.parent, mudo, total, largura, altura)
+    cena = obra / "cenas" / "bonecos.mp4"
+    _juntar_audio(mudo, audios, total, cena)
+    return cena, [dur for _, dur in falas], _efeitos(d)
+
+
+def testar(caminho: Path, coreografia: Path | None = None) -> int:
+    """Monta e confere os bonecos de um roteiro sem gravar vídeo: narra (usa o cache), valida a coreografia, roda a
+    página num Chromium e grava a folha de contato. Imprime PROBLEMA e AVISO; sai com 1 se houver PROBLEMA."""
+    import json
+    import shutil
+
+    from . import config, narracao
+    from .perfis import carregar as carregar_perfil
+    caminho = Path(caminho)
+    roteiro = json.loads(caminho.read_text(encoding="utf-8"))
+    slug = roteiro.get("slug") or caminho.stem
+    perfil = carregar_perfil()
+    elenco = elenco_do_video(roteiro, elenco_ler(perfil))
+    if not elenco:
+        print("PROBLEMA: o canal não tem elenco (rode: elenco --criar) e o roteiro não traz um")
+        return 1
+    dp = perfil.dados
+    motor = roteiro.get("motor_voz") or (dp.get("motor_voz") if dp.get("motor_voz") != "auto" else None) or config.MOTOR_VOZ
+    voz = roteiro.get("voz") or dp.get("voz")
+    velocidade = roteiro.get("velocidade") or dp.get("velocidade") or "+0%"
+    idioma = roteiro.get("idioma", "pt")
+    vozes = vozes_do_video(roteiro, elenco, voz)
+    formato = roteiro.get("formato", "vertical")
+    largura, altura = config.FORMATOS[formato]
+    obra = config.OBRA / slug / formato
+    (obra / "audio").mkdir(parents=True, exist_ok=True)
+
+    def narrar(i, c, v):
+        m = motor if (c.get("quem") or NARRADOR) == NARRADOR else "auto"   # personagens: vozes do Azure (ou edge)
+        return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, obra / "audio" / f"{i:02d}")
+    problemas = []
+    if coreografia:
+        coreografia = Path(coreografia)
+        coreo = json.loads(coreografia.read_text(encoding="utf-8"))
+        probs, avisos = validar(coreo, roteiro, elenco)
+        problemas += probs
+        vizinho = coreografia.with_name(coreografia.name.replace(".bonecos.json", ".3d.js"))
+        if coreo.get("efeito") and vizinho.exists() and not efeito(slug).exists():
+            shutil.copyfile(vizinho, efeito(slug))   # o efeito de exemplo vai para cenas/, de onde a página carrega
+    else:
+        coreo, avisos = _coreografia(roteiro, slug, elenco)
+    falas, _ = _narrar_todas(roteiro, narrar, vozes, .35)
+    d, total = dados(roteiro, coreo, elenco, falas, _aparencia(roteiro, None), slug=slug)
+    d["avisos"] = avisos + d["avisos"]
+    d["vozes"] = {q: v for q, v in vozes.items() if any(c.get("quem") == q for c in roteiro["cenas"])}
+    pasta = montar(obra / "bonecos-teste", d, total, largura, altura)
+    folha = obra / "bonecos-folha.jpg"
+    rel = conferir(pasta.parent, {**d, "largura": largura, "altura": altura, "duracao": total}, folha=folha)
+    problemas += rel["problemas"]
+    for a in rel["avisos"]:
+        print(f"AVISO: {a}")
+    for p in problemas:
+        print(f"PROBLEMA: {p}")
+    print(f"folha de contato: {folha}")
+    print(f"{len(roteiro['cenas'])} falas, {total:.1f} s, {len(d['planos'])} planos, {len(d['acoes'])} ações")
+    return 1 if problemas else 0

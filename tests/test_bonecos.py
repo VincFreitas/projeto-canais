@@ -194,6 +194,37 @@ class Conferir(unittest.TestCase):
         self.assertTrue(any("mesma voz" in a for a in bonecos._avisos_voz(d)))
 
 
+class PalavrasDaNarracao(unittest.TestCase):
+    """narracao.narrar devolve as palavras em "texto" (Azure, edge, Piper); os testes antigos usavam "palavra"."""
+
+    def test_instante_acha_palavra_no_formato_da_narracao(self):
+        pal = [[{"texto": "Olha", "inicio": .1, "fim": .3}, {"texto": "canhão,", "inicio": .4, "fim": .8}]]
+        t, achou = bonecos.instante(pal, [2.0], 0, "canhão")
+        self.assertTrue(achou); self.assertAlmostEqual(t, 2.4)
+
+    def test_dados_leva_a_palavra_da_narracao(self):
+        rot = {"titulo": "x", "cenas": [{"texto": "Olha canhão", "quem": "lia"}]}
+        elenco = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+        falas = [([{"texto": "Olha", "inicio": .1, "fim": .3}, {"texto": "canhão", "inicio": .4, "fim": .8}], 1.2)]
+        d, _ = bonecos.dados(rot, bonecos.simples(rot, elenco), elenco, falas, {})
+        self.assertEqual([p["palavra"] for p in d["cenas"][0]["palavras"]], ["Olha", "canhão"])
+
+
+class Comandos(unittest.TestCase):
+    def test_comando_documentado(self):
+        texto = (RAIZ / "docs" / "cli.md").read_text(encoding="utf-8")
+        for cmd in ("bonecos-testar", "bonecos-escrever", "elenco"):
+            self.assertIn(f"### `{cmd}`", texto)
+
+    def test_elenco_do_roteiro_vale_no_lugar_do_canal(self):
+        rot = json.loads((RAIZ / "roteiros" / "exemplo-bonecos.json").read_text(encoding="utf-8"))
+        elenco = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+        self.assertEqual(bonecos.falantes(rot, elenco), ["eng", "est"])
+        coreo = json.loads((DADOS / "exemplo-bonecos.bonecos.json").read_text(encoding="utf-8"))
+        self.assertEqual(bonecos.validar(coreo, rot, elenco)[0], [])
+        self.assertEqual(set(bonecos.vozes_do_video(rot, elenco, "N")), {"narrador", "eng", "est"})
+
+
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
 class Pagina(unittest.TestCase):
     """A página dos bonecos no Chromium, desenhada pelo SwiftShader (igual em qualquer máquina)."""
@@ -254,6 +285,25 @@ class Pagina(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             r = bonecos.conferir(Path(tmp), d)
             self.assertEqual(r["problemas"], [], r)
+
+    def test_produzir_com_narrar_falso(self):
+        rot = json.loads((RAIZ / "roteiros" / "exemplo-bonecos.json").read_text(encoding="utf-8"))
+        chamadas = []
+
+        def narrar(i, cena, voz):
+            chamadas.append(voz); return bonecos_teste.wav_mudo(1.0), bonecos_teste.palavras(cena["texto"], 1.0)
+        coreo = DADOS / "exemplo-bonecos.bonecos.json"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bonecos, "renderizar", bonecos_teste.render_falso), \
+                mock.patch.object(bonecos, "arquivo", lambda slug: coreo):
+            cena, duracoes, efeitos = bonecos.produzir(rot, "exemplo-bonecos", Path(tmp), narrar, 0.3,
+                                                       {"narrador": "N", "eng": "E", "est": "S"})
+            self.assertTrue(cena.exists())
+            self.assertAlmostEqual(bonecos_teste.ffprobe(cena)["duracao"], sum(duracoes), delta=.1)
+            relatorio = json.loads((Path(tmp) / "bonecos-conferencia.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(duracoes), len(rot["cenas"])); self.assertEqual(chamadas[0], "N")
+        self.assertEqual(set(chamadas), {"N", "E", "S"})
+        self.assertIn("whoosh", {e[1] for e in efeitos})   # o chicote tem som
+        self.assertEqual(relatorio["problemas"], [], relatorio)
 
     def test_sem_erro_de_js_e_sem_proibido(self):
         self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])

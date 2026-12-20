@@ -214,7 +214,7 @@ function montarPlanos(T) {
     const la = lugares[alvo] || { x: centro.x, z: centro.z, altura: 1.75 };
     const caixaDe = (y0, y1, w) => ({ x0: la.x - w * la.altura, x1: la.x + w * la.altura, y0: y0 * la.altura, y1: y1 * la.altura, z: la.z });
     const ctx = {
-      plano: pl, lado: lado(cam.lado, k % 2 ? -1 : 1), alvoObjeto: !!obj, dur,
+      plano: pl, lado: lado(cam.lado, k % 2 ? -1 : 1), alvoObjeto: !!obj, semAlvo: !cam.alvo, dur,
       geral: f => enquadra(caixaGrupo, f, .2, true, .12),
       corpo: f => enquadra(caixaDe(.35, 1.05, .2), f, .22, false),
       perto: f => enquadra(caixaDe(.6, 1.05, .15), f, .22, false),
@@ -483,13 +483,16 @@ function quadro(t) {
 }
 
 // caixa de cada personagem visível na tela, em pixels do vídeo [x0, y0, x1, y1] (a conferência acusa quem fala fora)
-function caixas(t) {
+// caixas na tela, em pixels: do corpo inteiro (padrão) ou só da cabeça (parte "rosto": cabelo incluído)
+function caixas(t, parte) {
   if (t !== undefined) montar(clamp(t, 0, DUR));
   const saida = {};
   for (const p of PESS) {
     if (!p.g.visible || !p.ultimo) continue;
     p.m.updateMatrixWorld();
-    const [x0, y0, x1, y1] = p.ultimo.caixa, xs = [], ys = [];
+    const [rx, ry, rr] = p.ultimo.rosto;
+    const [x0, y0, x1, y1] = parte === "rosto" ? [rx - rr * 1.1, ry - rr * 1.35, rx + rr * 1.1, ry + rr] : p.ultimo.caixa;
+    const xs = [], ys = [];
     for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
       const v = p.m.localToWorld(V(x * p.k, -y * p.k, 0)).project(camera);
       xs.push((v.x + 1) / 2 * W); ys.push((1 - v.y) / 2 * H);

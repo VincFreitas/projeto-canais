@@ -1,0 +1,365 @@
+{
+ "versao": 1,
+ "capa": "Por que todo foguete faz uma curva?",
+ "efeito": {
+  "cena": 4,
+  "palavra": "canhão"
+ },
+ "planos": [
+  {
+   "cena": 0,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "geral"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "objetos": [
+    {
+     "id": "foguete",
+     "peca": "foguete",
+     "onde": [
+      2.2,
+      0,
+      -3.2
+     ],
+     "escala": 2.6
+    }
+   ],
+   "acoes": [
+    {
+     "quem": "est",
+     "olhar": "foguete",
+     "palavra": "espaço"
+    },
+    {
+     "quem": "est",
+     "gesto": "aponta",
+     "alvo": "foguete",
+     "palavra": "foguete"
+    },
+    {
+     "quem": "eng",
+     "gesto": "pensa",
+     "palavra": "curva"
+    }
+   ]
+  },
+  {
+   "cena": 1,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "aproxima",
+    "alvo": "eng"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "objetos": [
+    {
+     "id": "foguete",
+     "peca": "foguete",
+     "onde": [
+      2.2,
+      0,
+      -3.2
+     ],
+     "escala": 2.6
+    }
+   ],
+   "acoes": [
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "palavra": "subir"
+    }
+   ]
+  },
+  {
+   "cena": 2,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "aproxima",
+    "alvo": "est"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "objetos": [
+    {
+     "id": "foguete",
+     "peca": "foguete",
+     "onde": [
+      2.2,
+      0,
+      -3.2
+     ],
+     "escala": 2.6
+    }
+   ],
+   "acoes": [
+    {
+     "quem": "est",
+     "expressao": "duvida",
+     "palavra": "Fácil"
+    },
+    {
+     "quem": "est",
+     "gesto": "espanta",
+     "palavra": "Fácil"
+    }
+   ]
+  },
+  {
+   "cena": 3,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "segue",
+    "alvo": "eng"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "objetos": [
+    {
+     "id": "foguete",
+     "peca": "foguete",
+     "onde": [
+      2.2,
+      0,
+      -3.2
+     ],
+     "escala": 2.6
+    }
+   ],
+   "acoes": [
+    {
+     "quem": "eng",
+     "gesto": "aponta",
+     "alvo": "camera",
+     "palavra": "cima"
+    },
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "palavra": "espaço"
+    },
+    {
+     "quem": "eng",
+     "gesto": "cruza_bracos",
+     "palavra": "problema"
+    },
+    {
+     "quem": "est",
+     "expressao": "surpresa",
+     "palavra": "subir"
+    },
+    {
+     "quem": "eng",
+     "gesto": "agacha",
+     "palavra": "cai"
+    }
+   ]
+  },
+  {
+   "cena": 4,
+   "cenario": "laboratorio",
+   "camera": {
+    "tipo": "geral"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "acoes": [
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "palavra": "Newton"
+    },
+    {
+     "quem": "est",
+     "olhar": "eng",
+     "palavra": "canhão"
+    },
+    {
+     "quem": "eng",
+     "gesto": "aponta",
+     "alvo": "est",
+     "palavra": "Devagar"
+    },
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "cena": 5,
+     "palavra": "bastante"
+    },
+    {
+     "quem": "est",
+     "expressao": "surpresa",
+     "cena": 5,
+     "palavra": "volta"
+    },
+    {
+     "quem": "est",
+     "gesto": "pula",
+     "cena": 6,
+     "palavra": "Opa"
+    },
+    {
+     "quem": "eng",
+     "gesto": "ri",
+     "cena": 6,
+     "palavra": "Opa",
+     "ocorrencia": 3
+    },
+    {
+     "quem": "est",
+     "gesto": "pensa",
+     "palavra": "perto"
+    },
+    {
+     "quem": "eng",
+     "gesto": "aponta",
+     "alvo": "est",
+     "palavra": "longe"
+    },
+    {
+     "quem": "eng",
+     "gesto": "segura",
+     "cena": 5,
+     "palavra": "chão"
+    }
+   ]
+  },
+  {
+   "cena": 7,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "sobe_desce",
+    "alvo": "foguete"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "objetos": [
+    {
+     "id": "foguete",
+     "peca": "foguete",
+     "onde": [
+      0.4,
+      0,
+      -3.6
+     ],
+     "escala": 3.2
+    }
+   ],
+   "acoes": [
+    {
+     "quem": "est",
+     "gesto": "espanta",
+     "palavra": "decolagem"
+    },
+    {
+     "quem": "eng",
+     "gesto": "aponta",
+     "alvo": "foguete",
+     "palavra": "Saturno"
+    },
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "palavra": "altura"
+    },
+    {
+     "quem": "est",
+     "expressao": "surpresa",
+     "palavra": "velocidade"
+    },
+    {
+     "quem": "eng",
+     "gesto": "acena",
+     "palavra": "hora"
+    }
+   ]
+  },
+  {
+   "cena": 8,
+   "cenario": "espaco",
+   "camera": {
+    "tipo": "gira"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "acoes": [
+    {
+     "quem": "est",
+     "gesto": "pensa",
+     "palavra": "órbita"
+    },
+    {
+     "quem": "eng",
+     "gesto": "explica",
+     "cena": 9,
+     "palavra": "caindo"
+    },
+    {
+     "quem": "eng",
+     "gesto": "ri",
+     "cena": 9,
+     "palavra": "errando"
+    },
+    {
+     "quem": "est",
+     "expressao": "duvida",
+     "cena": 9,
+     "palavra": "tempo"
+    }
+   ]
+  },
+  {
+   "cena": 10,
+   "cenario": "campo",
+   "camera": {
+    "tipo": "aproxima",
+    "alvo": "est"
+   },
+   "presentes": [
+    "eng",
+    "est"
+   ],
+   "acoes": [
+    {
+     "quem": "est",
+     "expressao": "medo",
+     "palavra": "caindo"
+    },
+    {
+     "quem": "est",
+     "piada": "tremor",
+     "palavra": "também"
+    },
+    {
+     "quem": "est",
+     "gesto": "segura",
+     "cena": 11,
+     "palavra": "corrimão"
+    },
+    {
+     "quem": "eng",
+     "gesto": "ri",
+     "cena": 11,
+     "palavra": "soltar"
+    }
+   ]
+  }
+ ]
+}

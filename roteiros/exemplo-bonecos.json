@@ -1,0 +1,137 @@
+{
+  "slug": "exemplo-bonecos",
+  "titulo": "Se o espaço fica pra cima, por que todo foguete faz uma curva?",
+  "idioma": "pt",
+  "formato": "vertical",
+  "motor_cena": "bonecos",
+  "pronuncia": {
+    "Saturno V": "Saturno cinco"
+  },
+  "elenco": {
+    "personagens": [
+      {
+        "id": "eng",
+        "nome": "Engenheira",
+        "papel": "a engenheira que explica com calma",
+        "genero": "F",
+        "voz": "pt-BR-ThalitaMultilingualNeural",
+        "aparencia": {
+          "altura": 1.0,
+          "corpo": 1.0,
+          "cabeca": 1.0,
+          "cabelo": "cacheado",
+          "cor_cabelo": "#2d1b12",
+          "pele": "#c98b5e",
+          "roupa": "#1f8a7a",
+          "roupa2": "#156b5e",
+          "calca": "#26324a",
+          "sapato": "#26262a",
+          "manga": "longa",
+          "acessorio": "oculos",
+          "detalhe": "cracha"
+        }
+      },
+      {
+        "id": "est",
+        "nome": "Estagiário",
+        "papel": "o estagiário que pergunta tudo",
+        "genero": "M",
+        "voz": "pt-BR-MacerioMultilingualNeural",
+        "aparencia": {
+          "altura": 0.92,
+          "corpo": 0.9,
+          "cabeca": 1.1,
+          "cabelo": "espetado",
+          "cor_cabelo": "#e0782c",
+          "pele": "#f1c9a5",
+          "roupa": "#ffcf3a",
+          "roupa2": "#e8b520",
+          "calca": "#3f6fb5",
+          "sapato": "#fafafa",
+          "manga": "curta",
+          "acessorio": "",
+          "detalhe": "gravata",
+          "sardas": true
+        }
+      }
+    ]
+  },
+  "cenas": [
+    {
+      "texto": "Se o espaço fica lá em cima, por que todo foguete faz uma curva?",
+      "quem": "narrador"
+    },
+    {
+      "texto": "Porque subir é a parte fácil.",
+      "quem": "eng"
+    },
+    {
+      "texto": "Fácil?",
+      "quem": "est"
+    },
+    {
+      "texto": "Uns cem quilômetros pra cima e você já tá no espaço. O problema é ficar lá. Se você só subir, você cai de volta.",
+      "quem": "eng"
+    },
+    {
+      "texto": "O Newton imaginou isso com um canhão no alto de uma montanha. Devagar, a bala cai perto. Mais rápido, cai mais longe.",
+      "quem": "eng"
+    },
+    {
+      "texto": "Rápido o bastante, ela continua caindo, mas o chão vai se curvando junto, e ela dá a volta inteira.",
+      "quem": "eng"
+    },
+    {
+      "texto": "Opa, opa, opa!",
+      "quem": "est"
+    },
+    {
+      "texto": "Por isso, uns treze segundos depois da decolagem, o Saturno V começava a inclinar. Ele não precisava só de altura. Precisava de velocidade de lado: uns vinte e oito mil quilômetros por hora.",
+      "quem": "eng"
+    },
+    {
+      "texto": "Então quem tá em órbita...",
+      "quem": "est"
+    },
+    {
+      "texto": "Tá caindo o tempo todo. Só que errando a Terra.",
+      "quem": "eng"
+    },
+    {
+      "texto": "E eu? Tô caindo também?",
+      "quem": "est"
+    },
+    {
+      "texto": "Só se você soltar esse corrimão.",
+      "quem": "narrador"
+    }
+  ],
+  "fontes": [
+    "https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm",
+    "https://en.wikipedia.org/wiki/Newton%27s_cannonball",
+    "https://howthingsfly.si.edu/media/newtons-cannon",
+    "https://www.space.com/low-earth-orbit",
+    "https://en.wikipedia.org/wiki/K%C3%A1rm%C3%A1n_line",
+    "https://www.physics.unlv.edu/~jeffery/astro/orbit/newton_cannonball.html"
+  ],
+  "metadados": {
+    "tiktok": {
+      "legenda": "Por que todo foguete faz uma curva?",
+      "hashtags": [
+        "#espaco",
+        "#ciencia",
+        "#curiosidades"
+      ]
+    },
+    "instagram": {
+      "legenda": "Subir é a parte fácil.",
+      "hashtags": [
+        "#espaco",
+        "#reels"
+      ]
+    },
+    "youtube_shorts": {
+      "titulo": "Por que todo foguete faz uma curva? #shorts"
+    }
+  }
+}

@@ -242,16 +242,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     for sub in ("audio", "visuais", "cenas"):
         (obra / sub).mkdir(parents=True, exist_ok=True)
 
-    # Prancha de Campo: o vídeo inteiro é uma prancha técnica animada (cenas/<slug>.prancha.json), numa composição
-    # só do renderizador próprio; sem 3D, sem foto e sem vídeo de fundo. A mixagem continua em render.juntar
-    from . import prancha
-    if prancha.usa(roteiro, slug) and not post:
-        # duas velocidades (docs/movimento.md): a escolha do canal vale quando o roteiro não traz a dele
-        if roteiro.get("prancha_passos") is None and perfil.dados.get("prancha_passos") is not None:
-            roteiro["prancha_passos"] = perfil.dados["prancha_passos"]
-        cena, duracoes, efeitos = prancha.produzir(
-            roteiro, slug, obra, lambda i, c: narracao.fala_da_cena(roteiro, c, i, caminho.parent, motor, voz,
-                                                                    velocidade, idioma, obra), PAUSA_PADRAO)
+    def _mixar_e_fechar(cena: Path, duracoes: list[float], efeitos: list, cor_barra: str) -> Path:
+        """Mixagem dos motores de vídeo inteiro (Prancha e bonecos): música, efeitos e metadados."""
         config.SAIDA.mkdir(parents=True, exist_ok=True)
         video = config.SAIDA / f"{slug}-{formato}.mp4"
         print("mixando áudio")
@@ -260,7 +252,7 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
         sfx = trilha_efeitos(efeitos, sum(duracoes), obra / "cenas" / "efeitos.wav", semente=slug) \
             if roteiro.get("efeitos", True) else None
         render.juntar([cena], faixa, video, float(roteiro.get("volume_musica", 0.12)), selo=None, efeitos=sfx,
-                      mascote=False, cor_barra=roteiro.get("legenda_cor", "#5CF2E0"))
+                      mascote=False, cor_barra=cor_barra)
         if _em_loop(roteiro, perfil):
             render.emendar_loop(video)
         from .musica import _liberadas, salvar_credito
@@ -271,6 +263,33 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
         _metadados(roteiro, duracoes, config.SAIDA / f"{slug}-{formato}-metadados.md")
         print(f"pronto: {video} ({sum(duracoes):.0f}s)")
         return video
+
+    # Bonecos: o vídeo inteiro é um desenho animado (personagens 2D em cenários 3D, câmera de chicote), coreografado em
+    # cenas/<slug>.bonecos.json (ou a coreografia simples). Cada fala sai na voz de quem fala
+    from . import bonecos
+    if bonecos.usa(roteiro, slug) and not post:
+        elenco = bonecos.elenco_do_video(roteiro, bonecos.elenco_ler(perfil))
+        vozes_video = bonecos.vozes_do_video(roteiro, elenco, voz)
+
+        def _narrar_boneco(i, c, v):
+            m = motor if (c.get("quem") or bonecos.NARRADOR) == bonecos.NARRADOR else "auto"   # personagens: Azure/edge
+            return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, obra / "audio" / f"{i:02d}")
+        from . import aparencia as _aparencia
+        cena, duracoes, efeitos = bonecos.produzir(roteiro, slug, obra, _narrar_boneco, PAUSA_PADRAO, vozes_video,
+                                                   elenco=elenco, aparencia=_aparencia.campos(perfil.dados))
+        return _mixar_e_fechar(cena, duracoes, efeitos, roteiro.get("legenda_cor", "#ffd84a"))
+
+    # Prancha de Campo: o vídeo inteiro é uma prancha técnica animada (cenas/<slug>.prancha.json), numa composição
+    # só do renderizador próprio; sem 3D, sem foto e sem vídeo de fundo. A mixagem continua em render.juntar
+    from . import prancha
+    if prancha.usa(roteiro, slug) and not post:
+        # duas velocidades (docs/movimento.md): a escolha do canal vale quando o roteiro não traz a dele
+        if roteiro.get("prancha_passos") is None and perfil.dados.get("prancha_passos") is not None:
+            roteiro["prancha_passos"] = perfil.dados["prancha_passos"]
+        cena, duracoes, efeitos = prancha.produzir(
+            roteiro, slug, obra, lambda i, c: narracao.fala_da_cena(roteiro, c, i, caminho.parent, motor, voz,
+                                                                    velocidade, idioma, obra), PAUSA_PADRAO)
+        return _mixar_e_fechar(cena, duracoes, efeitos, roteiro.get("legenda_cor", "#5CF2E0"))
 
     usados: set = set()
     # dossiê com imagem de IA: só as cenas de impacto são desenhadas, já em paralelo com a narração

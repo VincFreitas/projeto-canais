@@ -22,7 +22,8 @@ export const CAMERAS = {
     return { A: c.alvoObjeto ? c.objeto(.5) : c.perto(.55), B: c.geral(.5), dur: Math.min(c.dur, 3.2), ease: "power2.inOut" };
   },
   gira(c) {
-    const e = c.alvoObjeto ? c.objeto(.45) : c.corpo(.58);
+    // sem alvo, gira em volta do grupo todo (conversa num plano só); com alvo, em volta de quem ou do que for
+    const e = c.alvoObjeto ? c.objeto(.45) : c.semAlvo ? c.geral(.5) : c.corpo(.58);
     return { A: com(e, { ang: -.42 * c.lado }), B: com(e, { ang: .42 * c.lado }), dur: c.dur, ease: "sine.inOut" };
   },
   segue(c) {

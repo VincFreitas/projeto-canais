@@ -706,6 +706,39 @@ def cmd_prancha_escrever(a):
     sys.exit(0 if all(ok) else 1)
 
 
+def cmd_bonecos_testar(a):
+    from .bonecos import testar
+    sys.exit(testar(Path(a.roteiro), Path(a.coreografia) if a.coreografia else None))
+
+
+def cmd_bonecos_escrever(a):
+    from .bonecos import escrever
+    from .perfis import carregar as carregar_perfil
+    perfil = carregar_perfil(a.perfil)
+    ok = [escrever(perfil, Path(r), refazer=a.refazer) for r in a.roteiros]
+    sys.exit(0 if all(ok) else 1)
+
+
+def cmd_elenco(a):
+    """Elenco fixo do canal de bonecos: mostra, cria (pede ao Claude) ou refaz. Aprovar é na aba Elenco do Estúdio."""
+    from . import bonecos
+    from .perfis import carregar as carregar_perfil
+    perfil = carregar_perfil(a.perfil)
+    if a.criar or a.refazer:
+        if bonecos.elenco_ler(perfil) and not a.refazer:
+            print("o canal já tem elenco (use --refazer para trocar)")
+        else:
+            bonecos.elenco_criar(perfil, refazer=a.refazer)
+    elenco = bonecos.elenco_ler(perfil)
+    if not elenco:
+        print("o canal ainda não tem elenco (rode: elenco --criar)")
+        sys.exit(1)
+    print(f"elenco de {perfil.dados.get('nome', perfil.id)}: {'aprovado' if elenco.get('aprovado') else 'esperando aprovação'}")
+    for pessoa in elenco.get("personagens") or []:
+        print(f"  {pessoa['id']}: {pessoa.get('nome', '')} ({pessoa.get('papel', '')}), voz {pessoa.get('voz', '')}")
+    for problema in bonecos.elenco_validar(elenco, perfil.dados.get("mercado") or "pt-BR"):
+        print(f"  PROBLEMA: {problema}")
+
 def cmd_ilustrar(a):
     """Desenha as cenas com 'ilustracao' de um roteiro pelo motor próprio, para conferir antes de produzir."""
     from PIL import Image
@@ -1316,6 +1349,23 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("roteiros", nargs="+", help="um ou mais roteiros JSON")
     s.add_argument("--refazer", action="store_true", help="reescreve mesmo se já existir")
     s.set_defaults(fn=cmd_prancha_escrever)
+
+    s = sub.add_parser("bonecos-testar", help="monta e confere os bonecos de um roteiro e grava a folha de contato")
+    s.add_argument("roteiro", help="roteiro JSON de canal com motor_cena bonecos")
+    s.add_argument("--coreografia", help="coreografia JSON a testar no lugar de cenas/<slug>.bonecos.json")
+    s.set_defaults(fn=cmd_bonecos_testar)
+
+    s = sub.add_parser("bonecos-escrever", help="pede ao Claude a coreografia dos bonecos de roteiros já escritos")
+    s.add_argument("roteiros", nargs="+", help="um ou mais roteiros JSON")
+    s.add_argument("--refazer", action="store_true", help="reescreve mesmo se já existir")
+    s.set_defaults(fn=cmd_bonecos_escrever)
+
+    s = sub.add_parser("elenco", help="mostra, cria ou refaz o elenco fixo do canal de bonecos")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--criar", action="store_true", help="pede ao Claude o elenco (de 4 a 6 personagens) se não houver")
+    g.add_argument("--refazer", action="store_true", help="pede ao Claude um elenco novo no lugar do atual")
+    g.add_argument("--mostrar", action="store_true", help="só mostra o elenco (o padrão)")
+    s.set_defaults(fn=cmd_elenco)
 
     s = sub.add_parser("ilustrar", help="desenha as cenas de um roteiro pelo motor de ilustração próprio (para conferir)")
     s.add_argument("roteiro", help="roteiro JSON com 'ilustracao' nas cenas")

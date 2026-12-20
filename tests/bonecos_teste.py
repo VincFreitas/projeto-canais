@@ -64,7 +64,7 @@ def falas_sinteticas(textos: list[str], dur: float) -> list[tuple[list[dict], fl
     falas = []
     for texto in textos:
         ws = texto.split()
-        passo = max(.2, (dur - .4) / max(1, len(ws)))
+        passo = max(.05, (dur - .3) / max(1, len(ws)))   # as palavras cabem na fala
         falas.append(([{"palavra": w, "inicio": round(.2 + i * passo, 3), "fim": round(.2 + i * passo + passo * .8, 3)}
                        for i, w in enumerate(ws)], dur))
     return falas
@@ -92,3 +92,41 @@ def ffprobe(video) -> dict:
     w, h = re.search(r"Video:.*?(\d{3,5})x(\d{3,5})", saida).groups()
     hh, mm, ss = re.search(r"Duration: (\d+):(\d+):([\d.]+)", saida).groups()
     return {"width": int(w), "height": int(h), "duracao": int(hh) * 3600 + int(mm) * 60 + float(ss)}
+
+
+from pathlib import Path  # noqa: E402
+
+_TMP = None
+
+
+def _tmp():
+    global _TMP
+    import tempfile
+    if _TMP is None:
+        _TMP = Path(tempfile.mkdtemp(prefix="bonecos-teste-"))
+    return _TMP
+
+
+def wav_mudo(duracao: float) -> Path:
+    """WAV mudo de `duracao` segundos (48 kHz, mono)."""
+    import wave
+    arq = _tmp() / f"mudo-{duracao:.2f}.wav"
+    if not arq.exists():
+        with wave.open(str(arq), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000)
+            w.writeframes(b"\0\0" * int(48000 * duracao))
+    return arq
+
+
+def palavras(texto: str, duracao: float) -> list[dict]:
+    """Tempos das palavras dentro da fala, espalhadas por igual."""
+    return falas_sinteticas([texto], duracao)[0][0]
+
+
+def render_falso(pasta, mudo, total, largura: int = 1080, altura: int = 1920) -> None:
+    """No lugar de bonecos.renderizar: vídeo preto pequeno com a duração certa (o resto da produção roda de verdade)."""
+    import subprocess
+
+    from darkops.render import FFMPEG
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c=black:s=108x192:r=30:d={total:.3f}",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", str(mudo)], check=True)
