@@ -89,11 +89,12 @@ def _claude() -> str | None:
 ESFORCO = {"roteiro": "high", "analise": "high", "aprendizado": "high", "ajuste": "medium",
            "descricao": "low", "comentarios": "low", "nomes": "low", "visual": "medium", "carrossel": "medium",
            "prancha": "high", "ferramentas": "medium", "cortes": "medium", "ilustracao": "medium",
-           "ilustracao_revisao": "medium"}
+           "ilustracao_revisao": "medium", "bonecos": "high", "elenco": "medium"}
 # modelo por tarefa (roteador por nível): tarefa curta vai para um modelo menor e mais rápido, que gasta menos do
 # limite do plano; roteiro, análise, aprendizado e ajuste ficam no modelo padrão do Claude Code (o maior)
 MODELO = {"descricao": "haiku", "comentarios": "haiku", "nomes": "haiku", "visual": "sonnet", "carrossel": "sonnet",
-          "ferramentas": "sonnet", "cortes": "sonnet", "ilustracao": "sonnet", "ilustracao_revisao": "sonnet"}
+          "ferramentas": "sonnet", "cortes": "sonnet", "ilustracao": "sonnet", "ilustracao_revisao": "sonnet",
+          "elenco": "sonnet"}
 _LIMITE = re.compile(r"usage limit|limit reached|hit your limit|rate.?limit|out of (extra )?usage|"
                      r"limite de uso|resets? (at|às|as)? ?\d", re.I)
 

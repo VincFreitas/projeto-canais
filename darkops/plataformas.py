@@ -129,6 +129,10 @@ def pendencias(perfil=None) -> list[Etapa]:
     for r in calcular(perfil):
         if r.id in marcadas:
             faltando += [Etapa(f"{r.nome}: {e.nome}", e.feita, e.como, e.link) for e in r.etapas if not e.feita]
+    if perfil is not None and perfil.dados.get("motor_cena") == "bonecos":  # o motor de bonecos pede o elenco aprovado
+        from .bonecos import elenco_ler
+        if not (elenco_ler(perfil) or {}).get("aprovado"):
+            faltando.append(Etapa("Elenco aprovado", False, "Estúdio > canal > Elenco: aprove os personagens."))
     return faltando
 
 

@@ -14,7 +14,7 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
-from darkops import bonecos  # noqa: E402
+from darkops import bonecos, plataformas  # noqa: E402
 
 DADOS = RAIZ / "tests" / "dados" / "bonecos"
 
@@ -97,6 +97,46 @@ class Simples(unittest.TestCase):
         rot = {"cenas": [{"texto": "Uma frase."}, {"texto": "Outra."}]}
         c = bonecos.simples(rot, json.loads((DADOS / "elenco.json").read_text(encoding="utf-8")))
         self.assertEqual(bonecos.validar(c, rot, {"personagens": []})[0], [])
+
+
+class Elenco(unittest.TestCase):
+    def _perfil(self, tmp, motor="bonecos", elenco=None):
+        p = SimpleNamespace(id="t", pasta=Path(tmp), controle=Path(tmp) / "controle",
+                            token_youtube=Path(tmp) / "sem-yt.json", token_instagram=Path(tmp) / "sem-ig.json",
+                            dados={"motor_cena": motor, "mercado": "pt-BR", "nome": "T"})
+        if elenco is not None:
+            (Path(tmp) / "elenco.json").write_text(json.dumps(elenco), encoding="utf-8")
+        return p
+
+    def test_sem_elenco_aprovado_trava(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nomes = [e.nome for e in plataformas.pendencias(self._perfil(tmp))]
+            self.assertIn("Elenco aprovado", nomes)
+
+    def test_aprovado_libera(self):
+        el = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8")); el["aprovado"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            nomes = [e.nome for e in plataformas.pendencias(self._perfil(tmp, elenco=el))]
+            self.assertNotIn("Elenco aprovado", nomes)
+
+    def test_outro_motor_nao_pede(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertNotIn("Elenco aprovado", [e.nome for e in plataformas.pendencias(self._perfil(tmp, "prancha"))])
+
+    def test_tamanho_e_vozes(self):
+        el = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+        self.assertEqual(bonecos.elenco_validar(el), [])
+        self.assertTrue(bonecos.elenco_validar({**el, "personagens": el["personagens"][:3]}))
+        vozes = bonecos.vozes_do_video({"cenas": [{"quem": "lia"}, {"quem": "narrador"}]}, el, "pt-BR-X")
+        self.assertEqual(vozes["narrador"], "pt-BR-X"); self.assertEqual(vozes["lia"], el["personagens"][0]["voz"])
+
+    def test_criar_sem_ferramentas(self):
+        with mock.patch("darkops.leva.rodar_claude") as rc, tempfile.TemporaryDirectory() as tmp:
+            rc.return_value = SimpleNamespace(returncode=0, stdout=json.dumps(
+                json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))), stderr="")
+            bonecos.elenco_criar(self._perfil(tmp))
+            self.assertEqual(rc.call_args.kwargs["tarefa"], "elenco")
+            self.assertEqual(rc.call_args.kwargs.get("ferramentas", ()), ())
 
 
 if __name__ == "__main__":
