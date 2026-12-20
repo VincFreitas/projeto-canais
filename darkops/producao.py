@@ -268,15 +268,9 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     # cenas/<slug>.bonecos.json (ou a coreografia simples). Cada fala sai na voz de quem fala
     from . import bonecos
     if bonecos.usa(roteiro, slug) and not post:
-        elenco = bonecos.elenco_do_video(roteiro, bonecos.elenco_ler(perfil))
-        vozes_video = bonecos.vozes_do_video(roteiro, elenco, voz)
-
-        def _narrar_boneco(i, c, v):
-            m = motor if (c.get("quem") or bonecos.NARRADOR) == bonecos.NARRADOR else "auto"   # personagens: Azure/edge
-            return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, obra / "audio" / f"{i:02d}")
-        from . import aparencia as _aparencia
-        cena, duracoes, efeitos = bonecos.produzir(roteiro, slug, obra, _narrar_boneco, PAUSA_PADRAO, vozes_video,
-                                                   elenco=elenco, aparencia=_aparencia.campos(perfil.dados))
+        elenco, vozes_video, narrar_boneco, aparencia_video = bonecos.preparar(roteiro, perfil, obra / "audio")
+        cena, duracoes, efeitos = bonecos.produzir(roteiro, slug, obra, narrar_boneco, PAUSA_PADRAO, vozes_video,
+                                                   elenco=elenco, aparencia=aparencia_video)
         return _mixar_e_fechar(cena, duracoes, efeitos, roteiro.get("legenda_cor", "#ffd84a"))
 
     # Prancha de Campo: o vídeo inteiro é uma prancha técnica animada (cenas/<slug>.prancha.json), numa composição

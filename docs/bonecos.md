@@ -19,13 +19,19 @@ Código em `darkops/bonecos.py`. A página que desenha fica em `web/bonecos/`: `
   uma voz diferente, do mesmo gênero dele.
 - `elenco --criar` pede o elenco ao Claude (tarefa `elenco`, Sonnet, sem ferramentas) e desenha o retrato de cada
   personagem em `perfis/<id>/elenco/`. O elenco nasce com `"aprovado": false`.
-- Na aba **Elenco** do Estúdio o dono vê os retratos, ouve e troca as vozes e aprova. Trocar uma voz devolve o elenco
-  para a aprovação.
+- Quando um canal passa para bonecos e ainda não tem elenco, o Estúdio começa essa tarefa sozinho
+  (`_elenco_automatico`, no laço de 2 min). Se ela não der certo, tenta de novo depois de 1 hora.
+- Na aba **Elenco** do Estúdio o dono vê os retratos e ouve a voz de cada personagem. Em "Ouvir outras vozes e trocar",
+  ele ouve as vozes livres do mesmo gênero antes de escolher. Depois, aprova. Trocar uma voz devolve o elenco para a
+  aprovação.
 - Enquanto o elenco não está aprovado, a configuração do canal fica pendente e nenhuma leva roda
   (`plataformas.pendencias`).
-- Convidado: no máximo 1 por vídeo, no campo `convidados` do roteiro, com os mesmos campos de um personagem.
-- Um roteiro avulso pode trazer o próprio `"elenco"`. Esse elenco vale no lugar do elenco do canal. Exemplo:
-  `roteiros/exemplo-bonecos.json`.
+- Convidado: no máximo 1 por vídeo, no campo `convidados` do roteiro, com os mesmos campos de um personagem. Uma medida
+  fora da faixa é ajustada para a ponta da faixa, com um aviso.
+- Um roteiro avulso pode trazer o próprio `"elenco"`. Esse elenco só vale quando o canal não tem elenco: o exemplo
+  `roteiros/exemplo-bonecos.json` e o teste de um roteiro solto. Num canal com elenco, vale sempre o elenco do canal.
+- A voz de cada personagem e convidado tem de estar no catálogo do mercado (`bonecos.vozes_do_video`). Uma voz fora do
+  catálogo, ou já usada por outro, vira a primeira voz livre do mesmo gênero.
 
 ## Roteiro e coreografia
 
@@ -44,7 +50,8 @@ Código em `darkops/bonecos.py`. A página que desenha fica em `web/bonecos/`: `
    `tests/dados/bonecos/exemplo-bonecos.3d.js`.
 
 Sem coreografia, ou com uma coreografia inválida, a produção usa a **coreografia simples**: um plano por quem fala,
-câmera geral e um gesto por fala. O motivo vai para o relatório.
+câmera geral e um gesto por fala. O mesmo acontece quando a coreografia passa na validação mas a conferência acha um
+problema nela. O motivo vai para o relatório.
 
 ## Comandos
 
@@ -62,7 +69,9 @@ câmera geral e um gesto por fala. O motivo vai para o relatório.
 
 - Saída de 1080x1920 (vertical) ou 1920x1080 (longo), a 30 quadros por segundo.
 - O vídeo sai em trechos de 6 s (`trecho-NNN.mp4`), emendados sem recodificar. Um trecho que já está pronto não é
-  refeito, então uma produção interrompida continua de onde parou.
+  refeito, então uma produção interrompida continua de onde parou. A assinatura do conteúdo (fala, vozes,
+  coreografia e efeito) e a qualidade ficam em `trechos.json`. Quando o conteúdo muda, os trechos velhos são apagados.
+  Quando a produção continua, ela usa a qualidade guardada.
 - Cada quadro é uma foto JPEG do Chromium pelo DevTools, codificada pelo ffmpeg do projeto (libx264).
 - Com placa de vídeo, rodam até 2 Chromiums ao mesmo tempo; sem placa, 1.
 - Quem desenha segue o palco 3D (`palco_web._abrir`): placa de vídeo, depois WARP, depois SwiftShader
@@ -85,20 +94,24 @@ A narração e a mixagem somam de 1 a 2 minutos.
 
 - **Problema:**
   - o rosto de quem fala está mais de 15% fora do quadro (só nas laterais e no topo);
+  - num plano aberto (`geral` ou `afasta`), quem escuta aparece cortado pela borda;
   - dois personagens cobrem mais de 60% um do outro;
   - o quadro 0 (a capa) está vazio.
 - **Aviso:**
   - um trecho de mais de 3 s sem gesto nem troca de plano;
   - uma voz repetida entre os personagens do vídeo;
+  - um personagem que falou na voz de reserva (Piper), porque o Azure e o edge falharam;
   - uma palavra da coreografia que não existe na fala;
   - um efeito recusado.
 
 O relatório fica em `obra/<slug>/<formato>/bonecos-conferencia.json` e a folha de contato tem 12 quadros. A revisão
-visual da IA e o `conferir` do vídeo pronto rodam depois, como em qualquer motor.
+visual da IA e o `conferir` do vídeo pronto rodam depois, como em qualquer motor. Um problema que sobra no relatório,
+mesmo com a coreografia simples, segura a aprovação automática (`aprovacao.avaliar`).
 
 ## Segurança
 
-- A página abre com a rede fechada.
+- A página abre com a rede fechada. As rotas do Playwright recusam todo HTTP de fora e fecham todo WebSocket. O Chromium
+  ainda abre com um proxy que não existe (até para 127.0.0.1) e com o WebRTC sem UDP (`bonecos.REDE_FECHADA`).
 - Ela só recebe arquivos de `web/bonecos`, `web/ilustrador`, do three.js, da GSAP e de `cenas/<slug>.3d.js`
   (`bonecos._ENTREGA`). Nada de `.env`, `credenciais/` ou `dados/`.
 - O efeito só é carregado depois de passar por `conferir_efeito`.

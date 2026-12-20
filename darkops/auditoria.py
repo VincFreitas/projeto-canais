@@ -237,16 +237,20 @@ def _dados_do_perfil(caminho: Path) -> dict | None:
         return None
 
 
+def com_elenco(dados: dict | None, pasta: Path) -> dict | None:
+    """Canal de bonecos: os dados do perfil (pasta perfis/<id>) com o elenco do canal, para conferir quem fala."""
+    if not dados or dados.get("motor_cena") != "bonecos" or "_elenco" in dados:
+        return dados
+    from types import SimpleNamespace
+
+    from .bonecos import elenco_ler
+    return {**dados, "_elenco": elenco_ler(SimpleNamespace(pasta=Path(pasta)))}
+
+
 def relatorio(caminho: Path) -> tuple[bool, str]:
     """(passou, texto para mostrar). Passa quando não há nenhum "erro"."""
     roteiro = json.loads(caminho.read_text(encoding="utf-8"))
-    dados = _dados_do_perfil(caminho)
-    if dados and dados.get("motor_cena") == "bonecos":   # o elenco do canal, para conferir quem fala
-        from types import SimpleNamespace
-
-        from .bonecos import elenco_ler
-        dados = {**dados, "_elenco": elenco_ler(SimpleNamespace(pasta=caminho.resolve().parent.parent))}
-    problemas = auditar(roteiro, dados)
+    problemas = auditar(roteiro, com_elenco(_dados_do_perfil(caminho), caminho.resolve().parent.parent))
     if not problemas:
         return True, f"{caminho.name}: gancho, estrutura e CTA ok"
     linhas = [f"{caminho.name}:"] + [f"  {p['nivel'].upper():5} {p['parte']}: {p['texto']}" for p in problemas]

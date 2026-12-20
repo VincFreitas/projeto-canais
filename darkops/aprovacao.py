@@ -59,9 +59,17 @@ def avaliar(perfil, caminho: Path, revisar: bool = True) -> list[str]:
         if motivo:
             motivos.append(motivo)
     else:
-        from .auditoria import auditar
-        erros = [p for p in auditar(dados, perfil.dados) if p.get("nivel") == "erro"]
+        from .auditoria import auditar, com_elenco
+        erros = [p for p in auditar(dados, com_elenco(perfil.dados, perfil.pasta)) if p.get("nivel") == "erro"]
         motivos += [f"roteiro: {p['texto']}" for p in erros[:3]]
+        if perfil.dados.get("motor_cena") == "bonecos":   # o que a conferência dos bonecos achou e não deu para salvar
+            rel = config.OBRA / (dados.get("slug") or caminho.stem) / dados.get("formato", "vertical") / \
+                "bonecos-conferencia.json"
+            try:
+                problemas = json.loads(rel.read_text(encoding="utf-8")).get("problemas") or []
+            except (OSError, ValueError):
+                problemas = []
+            motivos += [f"bonecos: {p}" for p in problemas[:3]]
     alvo = None if dados.get("tipo") == "corte" else perfil.dados.get("duracao_s")
     atual = _conferencias(perfil, video, alvo)
     motivos += [f"vídeo: {a['texto']}" for a in atual.get("achados") or [] if a.get("nivel") == "erro"]

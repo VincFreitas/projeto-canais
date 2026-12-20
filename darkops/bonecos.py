@@ -117,12 +117,32 @@ def validar_personagem(p: dict) -> list[str]:
 
 
 def elenco_do_video(roteiro: dict, elenco: dict | None) -> dict | None:
-    """O elenco que vale no vídeo: o do próprio roteiro ("elenco", usado pelo exemplo e por vídeo avulso) ou o do
-    canal."""
+    """O elenco que vale no vídeo: o do canal, o que o dono aprovou. O do próprio roteiro ("elenco") só vale sem elenco
+    no canal: o exemplo do repositório e o teste de um roteiro avulso."""
+    if isinstance(elenco, dict) and elenco.get("personagens"):
+        return elenco
     proprio = roteiro.get("elenco")
     if isinstance(proprio, dict) and isinstance(proprio.get("personagens"), list) and proprio["personagens"]:
         return proprio
     return elenco
+
+
+def _faixa(p: dict) -> list[str]:
+    """Problemas de medida de um personagem (altura, corpo, cabeça fora da faixa): no convidado viram ajuste."""
+    ap = p.get("aparencia") if isinstance(p, dict) else None
+    if not isinstance(ap, dict):
+        return []
+    return [f"personagem {p.get('id', '?')}: {c} fora da faixa ({lo} a {hi})" for c, (lo, hi) in FAIXAS.items()
+            if c in ap and _numero(ap[c]) and not lo <= ap[c] <= hi]
+
+
+def _aparencia_segura(ap: dict) -> dict:
+    """Aparência com as medidas presas na faixa (o convidado que o roteiro inventou não sai gigante)."""
+    ap = dict(ap or {})
+    for c, (lo, hi) in FAIXAS.items():
+        if c in ap and _numero(ap[c]):
+            ap[c] = min(hi, max(lo, ap[c]))
+    return ap
 
 
 def _ids_personagens(roteiro: dict, elenco: dict | None) -> set[str]:
@@ -168,9 +188,12 @@ def validar(coreo: dict, roteiro: dict, elenco: dict | None) -> tuple[list[str],
     probs += [f"campo desconhecido {c!r}" for c in sorted(set(coreo) - COREO_CAMPOS)]
     if coreo.get("versao") != VERSAO:
         probs.append(f"versao deve ser {VERSAO}")
-    proprio = elenco_do_video(roteiro, None) or {}
-    for p in list(proprio.get("personagens") or []) + list(roteiro.get("convidados") or []):
-        probs += validar_personagem(p)
+    usado = elenco_do_video(roteiro, elenco)
+    proprio = usado if usado is not elenco else {}      # o elenco do canal já foi conferido ao ser aprovado
+    for p in list((proprio or {}).get("personagens") or []) + list(roteiro.get("convidados") or []):
+        faixa = _faixa(p)
+        probs += [x for x in validar_personagem(p) if x not in faixa]
+        avisos += [f"{x}: ajustada" for x in faixa]
     if len(roteiro.get("convidados") or []) > CONVIDADOS_MAX:
         probs.append(f"no máximo {CONVIDADOS_MAX} convidado por vídeo")
     planos = coreo.get("planos")
@@ -615,13 +638,26 @@ def retratos(perfil, refazer: bool = False) -> dict[str, Path]:
     return {x["id"]: pasta / f"{x['id']}.png" for x in pessoas if (pasta / f"{x['id']}.png").is_file()}
 
 
-def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str) -> dict[str, str]:
-    """quem -> voz: o narrador com a voz do canal; cada personagem e convidado com a sua."""
-    vozes = {NARRADOR: voz_narrador}
+def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str, mercado: str = "pt-BR") -> dict[str, str]:
+    """quem -> voz: o narrador com a voz do canal; cada personagem e convidado com a sua, se ela for do catálogo do
+    mercado. Voz fora do catálogo (convidado inventado no roteiro, texto estranho) vira a primeira livre do mesmo
+    gênero, para ninguém falar com a voz de outro."""
+    catalogo = vozes_elenco(mercado)
+    generos = {v["voz"]: v.get("genero") for v in catalogo}
     elenco = elenco_do_video(roteiro, elenco)
-    for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or []):
-        if isinstance(p, dict) and p.get("id") and p.get("voz"):
+    pessoas = [p for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
+               if isinstance(p, dict) and isinstance(p.get("id"), str) and p["id"] != NARRADOR]
+    vozes = {NARRADOR: voz_narrador}
+    for p in pessoas:
+        if p.get("voz") in generos and p["voz"] not in vozes.values():
             vozes[p["id"]] = p["voz"]
+    for p in pessoas:
+        if p["id"] in vozes:
+            continue
+        livres = [v["voz"] for v in catalogo if v["voz"] not in vozes.values() and v["voz"] not in
+                  {q.get("voz") for q in pessoas}]
+        mesmo = [v for v in livres if generos[v] == p.get("genero")]
+        vozes[p["id"]] = (mesmo or livres or [voz_narrador])[0]
     return vozes
 
 
@@ -700,6 +736,29 @@ def pronto() -> bool:
             and pasta.is_dir() and any(pasta.glob("chromium*")))
 
 
+# Rede fechada no próprio Chromium, além das rotas: um proxy que não existe para tudo (até 127.0.0.1) e WebRTC sem
+# UDP. As rotas só pegam HTTP; WebSocket e WebRTC passariam por elas
+REDE_FECHADA = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>",
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]
+
+
+def _nova_pagina(navegador, largura: int, altura: int):
+    """Página com só os arquivos do projeto (entregues sem servidor) e nenhuma conexão para fora."""
+    import re as _re
+
+    from . import palco_web
+    pg = navegador.new_page(viewport={"width": largura, "height": altura})
+    pg.route("**/*", lambda rota: rota.abort())          # o resto da internet: nada
+    pg.route(f"{palco_web.ORIGEM}/**", _servir)            # registrada depois, vale primeiro
+    pg.route_web_socket(_re.compile(".*"), lambda ws: ws.close())
+    return pg
+
+
+def _navegador(p):
+    from . import palco_web
+    return palco_web._abrir(p, REDE_FECHADA)
+
+
 @contextmanager
 def pagina(largura: int = 1080, altura: int = 1920):
     """(página, erros) da página dos bonecos aberta no Chromium do palco 3D, com a rede fechada: só os arquivos do
@@ -708,11 +767,9 @@ def pagina(largura: int = 1080, altura: int = 1920):
 
     from . import palco_web
     with sync_playwright() as p:
-        navegador = palco_web._abrir(p)
+        navegador = _navegador(p)
         try:
-            pg = navegador.new_page(viewport={"width": largura, "height": altura})
-            pg.route("**/*", lambda rota: rota.abort())          # o resto da internet: nada
-            pg.route(f"{palco_web.ORIGEM}/**", _servir)            # registrada depois, vale primeiro
+            pg = _nova_pagina(navegador, largura, altura)
             erros: list[str] = []
             pg.on("pageerror", lambda e: erros.append(str(e)))
             pg.goto(f"{palco_web.ORIGEM}/{PAGINA}")
@@ -749,7 +806,8 @@ def dados(roteiro: dict, coreo: dict, elenco: dict | None, falas: list[tuple[lis
     elenco = elenco_do_video(roteiro, elenco)
     pessoas = [p for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
                if isinstance(p, dict) and isinstance(p.get("id"), str)]
-    personagens = {p["id"]: {"nome": p.get("nome", p["id"]), "aparencia": dict(p.get("aparencia") or {})} for p in pessoas}
+    personagens = {p["id"]: {"nome": p.get("nome", p["id"]), "aparencia": _aparencia_segura(p.get("aparencia"))}
+                   for p in pessoas}
     cor_narrador = aparencia.get("legenda_cor") or "#ffffff"
     paleta = [c for c in CORES_FALA if c.lower() != str(cor_narrador).lower()]
     cores = {NARRADOR: cor_narrador, **{pid: paleta[i % len(paleta)] for i, pid in enumerate(personagens)}}
@@ -822,10 +880,8 @@ def _qualidade(nivel: str) -> dict:
 def _abrir_pagina(p, d: dict, largura: int, altura: int):
     """(navegador, página, sessão DevTools) com os dados já iniciados."""
     from . import palco_web
-    navegador = palco_web._abrir(p)
-    pg = navegador.new_page(viewport={"width": largura, "height": altura})
-    pg.route("**/*", lambda rota: rota.abort())
-    pg.route(f"{palco_web.ORIGEM}/**", _servir)
+    navegador = _navegador(p)
+    pg = _nova_pagina(navegador, largura, altura)
     pg.goto(f"{palco_web.ORIGEM}/{PAGINA}")
     pg.wait_for_function("window.__pronto === true", timeout=30000)
     pg.evaluate("d => window.__bonecos.iniciar(d)", d)
@@ -902,7 +958,10 @@ def _trecho(d: dict, inicio: int, fim: int, saida: Path, largura: int, altura: i
 
 def renderizar(pasta: Path, mudo: Path, total: float, largura: int = 1080, altura: int = 1920) -> None:
     """Renderiza pasta/dados.json em trechos (trecho-NNN.mp4) e emenda sem recodificar em `mudo`. Trecho que já
-    existe com a duração certa não é refeito. Até 2 Chromiums ao mesmo tempo com placa de vídeo, 1 sem."""
+    existe com a duração certa não é refeito, mas só se for do mesmo conteúdo: a assinatura de dados.json (fala, voz,
+    coreografia, efeito) fica em trechos.json, e conteúdo novo apaga os trechos velhos. A retomada usa a qualidade
+    guardada, para o vídeo não misturar duas qualidades. Até 2 Chromiums ao mesmo tempo com placa de vídeo, 1 sem."""
+    import hashlib
     import json
     import math
     import subprocess
@@ -913,11 +972,28 @@ def renderizar(pasta: Path, mudo: Path, total: float, largura: int = 1080, altur
     pasta, mudo = Path(pasta).resolve(), Path(mudo).resolve()
     d = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
     d.update(largura=largura, altura=altura, duracao=total)
+    d.pop("qualidade", None)
+    url = (d.get("efeito") or {}).get("url") if isinstance(d.get("efeito"), dict) else None
+    arq_efeito = config.RAIZ / str(url).lstrip("/") if url else None
+    efeito_txt = arq_efeito.read_text(encoding="utf-8") if arq_efeito and arq_efeito.is_file() else ""  # efeito refeito
+    assinatura = hashlib.sha256((json.dumps(d, sort_keys=True, ensure_ascii=False) + efeito_txt).encode("utf-8")).hexdigest()
+    marca = pasta / "trechos.json"
+    try:
+        guardado = json.loads(marca.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        guardado = {}
+    if guardado.get("assinatura") != assinatura:
+        for velho in pasta.glob("trecho-*.mp4"):
+            velho.unlink()
+        guardado = {}
     if not palco_web._motor:   # escolhe quem desenha (placa, WARP ou SwiftShader) antes de dividir o trabalho
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            palco_web._abrir(p).close()
-    d["qualidade"] = _qualidade(_medir(d, largura, altura))
+            _navegador(p).close()
+    nivel = guardado.get("qualidade") if guardado.get("qualidade") in palco_web.QUALIDADES else None
+    nivel = nivel or _medir(d, largura, altura)
+    marca.write_text(json.dumps({"assinatura": assinatura, "qualidade": nivel}), encoding="utf-8")
+    d["qualidade"] = _qualidade(nivel)
     quadros = max(1, round(total * FPS))
     por_trecho = max(1, round(TRECHO_S * FPS))
     trechos = []
@@ -961,6 +1037,24 @@ def fora_do_quadro(caixa, largura: int, altura: int) -> bool:
     area = max(1.0, (x1 - x0) * (y1 - y0))
     dentro = max(0.0, min(x1, largura) - max(x0, 0)) * max(0.0, y1 - max(y0, 0))
     return 1 - dentro / area > CORTE_MAX
+
+
+ABERTOS = ("geral", "afasta")   # planos em que todo mundo que aparece tem de aparecer inteiro
+
+
+def cortados(caixas: dict, quem_fala: str | None, largura: int, altura: int, camera: str) -> list[str]:
+    """Quem escuta e aparece só em parte, cortado pela borda, num plano aberto. Quem está todo fora não conta
+    (saiu do plano); no close, o resto da turma pode ficar cortado."""
+    if camera not in ABERTOS:
+        return []
+    saida = []
+    for pid, (x0, y0, x1, y1) in caixas.items():
+        if pid == quem_fala:
+            continue
+        visivel = max(0.0, min(float(x1), largura) - max(float(x0), 0)) > 0 and float(y0) < altura
+        if visivel and fora_do_quadro((x0, y0, x1, y1), largura, altura):
+            saida.append(pid)
+    return saida
 
 
 def _sobreposicao(a, b) -> float:
@@ -1057,6 +1151,9 @@ def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
                     problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala e não está no plano")
                 elif fora_do_quadro(rostos[quem], largura, altura):
                     problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala com o rosto fora do quadro ou cortado")
+            cam = (plano.get("camera") or {}).get("tipo", "geral")
+            for pid in cortados(caixas, quem, largura, altura, cam):
+                problemas.append(f"fala {k + 1} ({t:.1f} s): {pid} cortado pela borda no plano {cam}")
             ids = list(caixas)
             for i, a in enumerate(ids):
                 for b in ids[i + 1:]:
@@ -1118,12 +1215,65 @@ def _coreografia(roteiro: dict, slug: str, elenco: dict | None, arq: Path | None
     return coreo, avisos
 
 
-def _aparencia(roteiro: dict, aparencia: dict | None) -> dict:
-    ap = dict(aparencia or {})
-    for k in ("cor_marca", "cor_fundo_marca", "legenda_cor", "legenda_fonte"):
-        if roteiro.get(k) and not ap.get(k):
-            ap[k] = roteiro[k]
+APARENCIA_CANAL = ("cor_marca", "cor_fundo_marca", "legenda_cor", "legenda_fonte")
+
+
+def _aparencia(roteiro: dict, perfil_dados: dict | None = None) -> dict:
+    """Cores e fonte do vídeo: as do tema do canal, trocadas pelas que o dono pôs no perfil e, por fim, pelas do
+    roteiro. Sem perfil, só as do roteiro."""
+    ap = {}
+    if perfil_dados is not None:
+        from . import aparencia
+        ap = {k: v for k, v in aparencia.campos(perfil_dados).items() if k in APARENCIA_CANAL}
+    for fonte in (perfil_dados or {}, roteiro):
+        for k in APARENCIA_CANAL:
+            v = fonte.get(k)
+            if isinstance(v, str) and v and (k == "legenda_fonte" or _HEX.match(v)):
+                ap[k] = v
     return ap
+
+
+def narrar_falas(motor: str, velocidade: str, idioma: str, pasta_audio: Path):
+    """narrar(i, cena, voz): o narrador no motor de voz do canal; os personagens no "auto" (Azure com a chave, senão
+    edge), que tem as vozes do catálogo do elenco."""
+    from . import narracao
+
+    def narrar(i, c, v):
+        m = motor if (c.get("quem") or NARRADOR) == NARRADOR else "auto"
+        return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, Path(pasta_audio) / f"{i:02d}")
+    return narrar
+
+
+def preparar(roteiro: dict, perfil, pasta_audio: Path) -> tuple[dict | None, dict[str, str], object, dict]:
+    """O que a produção e o bonecos-testar usam igual: (elenco, vozes de quem fala, narrar, aparência)."""
+    from . import config
+    dp = perfil.dados
+    motor = roteiro.get("motor_voz") or (dp.get("motor_voz") if dp.get("motor_voz") != "auto" else None) \
+        or config.MOTOR_VOZ
+    elenco = elenco_do_video(roteiro, elenco_ler(perfil))
+    vozes = vozes_do_video(roteiro, elenco, roteiro.get("voz") or dp.get("voz"), dp.get("mercado") or "pt-BR")
+    narrar = narrar_falas(motor, roteiro.get("velocidade") or dp.get("velocidade") or "+0%",
+                          roteiro.get("idioma", "pt"), pasta_audio)
+    return elenco, vozes, narrar, _aparencia(roteiro, dp)
+
+
+def avisos_reserva(roteiro: dict, pasta_audio: Path) -> list[str]:
+    """Personagem que falou na voz de reserva (Piper, sem Azure nem edge): as vozes dos personagens ficam parecidas.
+    Aviso, não erro."""
+    import json
+    saida = {}
+    for i, c in enumerate(roteiro.get("cenas") or [], 1):
+        quem = c.get("quem") or NARRADOR
+        if quem == NARRADOR or quem in saida:
+            continue
+        try:
+            usado = json.loads((Path(pasta_audio) / f"{i:02d}.json").read_text(encoding="utf-8")).get("motor_usado")
+        except (OSError, ValueError):
+            continue
+        if usado and usado not in ("azure", "edge"):
+            saida[quem] = usado
+    return [f"{q} falou na voz de reserva ({m}): sem o Azure e o edge, as vozes dos personagens não se distinguem"
+            for q, m in saida.items()]
 
 
 def _juntar_audio(mudo: Path, audios: list[tuple[Path, float]], total: float, saida: Path) -> None:
@@ -1176,14 +1326,24 @@ def produzir(roteiro: dict, slug: str, obra: Path, narrar, pausa_padrao: float, 
     elenco = elenco_do_video(roteiro, elenco)
     largura, altura = config.FORMATOS[roteiro.get("formato", "vertical")]
     falas, audios = _narrar_todas(roteiro, narrar, vozes, pausa_padrao)
+    aparencia = aparencia if aparencia is not None else _aparencia(roteiro)
     coreo, avisos = _coreografia(roteiro, slug, elenco)
-    d, total = dados(roteiro, coreo, elenco, falas, _aparencia(roteiro, aparencia), slug=slug)
-    d["avisos"] = avisos + d["avisos"]
-    d["vozes"] = {q: v for q, v in vozes.items() if any(c.get("quem") == q for c in roteiro["cenas"])}
-    pasta = montar(obra / "bonecos", d, total, largura, altura)
-    d = {**d, "largura": largura, "altura": altura, "duracao": total}
-    print("conferindo os bonecos", flush=True)
-    rel = conferir(pasta.parent, d, folha=obra / "bonecos-folha.jpg")
+    avisos += avisos_reserva(roteiro, obra / "audio")
+
+    def montar_e_conferir(coreo, avisos):
+        d, total = dados(roteiro, coreo, elenco, falas, aparencia, slug=slug)
+        d["avisos"] = avisos + d["avisos"]
+        d["vozes"] = {q: v for q, v in vozes.items() if any(c.get("quem") == q for c in roteiro["cenas"])}
+        pasta = montar(obra / "bonecos", d, total, largura, altura)
+        d = {**d, "largura": largura, "altura": altura, "duracao": total}
+        print("conferindo os bonecos", flush=True)
+        return d, total, pasta, conferir(pasta.parent, d, folha=obra / "bonecos-folha.jpg")
+    d, total, pasta, rel = montar_e_conferir(coreo, avisos)
+    reserva = simples(roteiro, elenco)
+    if rel["problemas"] and coreo != reserva:     # a coreografia do Claude não passou: a simples no lugar
+        motivo = "; ".join(rel["problemas"][:3])
+        d, total, pasta, rel = montar_e_conferir(reserva, avisos + [
+            f"a coreografia não passou na conferência ({motivo}): coreografia simples"])
     _relatorio(rel, obra / "bonecos-conferencia.json")
     print("desenhando os bonecos", flush=True)
     mudo = obra / "bonecos-mudo.mp4"
@@ -1199,30 +1359,21 @@ def testar(caminho: Path, coreografia: Path | None = None) -> int:
     import json
     import shutil
 
-    from . import config, narracao
+    from . import config
     from .perfis import carregar as carregar_perfil
+    from .producao import PAUSA_PADRAO
     caminho = Path(caminho)
     roteiro = json.loads(caminho.read_text(encoding="utf-8"))
     slug = roteiro.get("slug") or caminho.stem
     perfil = carregar_perfil()
-    elenco = elenco_do_video(roteiro, elenco_ler(perfil))
-    if not elenco:
-        print("PROBLEMA: o canal não tem elenco (rode: elenco --criar) e o roteiro não traz um")
-        return 1
-    dp = perfil.dados
-    motor = roteiro.get("motor_voz") or (dp.get("motor_voz") if dp.get("motor_voz") != "auto" else None) or config.MOTOR_VOZ
-    voz = roteiro.get("voz") or dp.get("voz")
-    velocidade = roteiro.get("velocidade") or dp.get("velocidade") or "+0%"
-    idioma = roteiro.get("idioma", "pt")
-    vozes = vozes_do_video(roteiro, elenco, voz)
     formato = roteiro.get("formato", "vertical")
     largura, altura = config.FORMATOS[formato]
     obra = config.OBRA / slug / formato
+    elenco, vozes, narrar, aparencia = preparar(roteiro, perfil, obra / "audio")
+    if not elenco:
+        print("PROBLEMA: o canal não tem elenco (rode: elenco --criar) e o roteiro não traz um")
+        return 1
     (obra / "audio").mkdir(parents=True, exist_ok=True)
-
-    def narrar(i, c, v):
-        m = motor if (c.get("quem") or NARRADOR) == NARRADOR else "auto"   # personagens: vozes do Azure (ou edge)
-        return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, obra / "audio" / f"{i:02d}")
     problemas = []
     if coreografia:
         coreografia = Path(coreografia)
@@ -1234,9 +1385,9 @@ def testar(caminho: Path, coreografia: Path | None = None) -> int:
             shutil.copyfile(vizinho, efeito(slug))   # o efeito de exemplo vai para cenas/, de onde a página carrega
     else:
         coreo, avisos = _coreografia(roteiro, slug, elenco)
-    falas, _ = _narrar_todas(roteiro, narrar, vozes, .35)
-    d, total = dados(roteiro, coreo, elenco, falas, _aparencia(roteiro, None), slug=slug)
-    d["avisos"] = avisos + d["avisos"]
+    falas, _ = _narrar_todas(roteiro, narrar, vozes, PAUSA_PADRAO)
+    d, total = dados(roteiro, coreo, elenco, falas, aparencia, slug=slug)
+    d["avisos"] = avisos + avisos_reserva(roteiro, obra / "audio") + d["avisos"]
     d["vozes"] = {q: v for q, v in vozes.items() if any(c.get("quem") == q for c in roteiro["cenas"])}
     pasta = montar(obra / "bonecos-teste", d, total, largura, altura)
     folha = obra / "bonecos-folha.jpg"

@@ -92,6 +92,30 @@ class Elenco(unittest.TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(job.call_args.args[2], [["elenco", "--refazer"]])
 
+    def test_ouvir_antes_de_escolher(self):
+        """Cada voz que o personagem pode ter tem a amostra para ouvir e o botão para usar, sem trocar às cegas."""
+        from darkops import bonecos
+        texto = self.cliente.get(f"/p/{self.pid}/elenco").get_data(as_text=True)
+        usadas = {x["voz"] for x in self.elenco["personagens"]}
+        livre = next(v for v in bonecos.vozes_elenco("pt-BR") if v["voz"] not in usadas and v["genero"] == "F")
+        self.assertIn(f'src="{livre["url"]}"', texto)
+        self.assertIn(f'name="voz" value="{livre["voz"]}"', texto)
+
+    def test_elenco_criado_sozinho_quando_o_canal_vira_bonecos(self):
+        from darkops import estudio
+        (self.pasta / "elenco.json").unlink()
+        p = perfis.Perfil(self.pid)
+        with mock.patch.object(estudio, "_iniciar_job", return_value="j1") as job:
+            self.assertTrue(estudio._elenco_automatico(p))
+            self.assertEqual(job.call_args.args[2], [["elenco", "--criar"]])
+            self.assertFalse(estudio._elenco_automatico(p))          # tentou há pouco: espera antes de tentar de novo
+        self.assertEqual(job.call_count, 1)
+        p.salvar({**p.dados, "motor_cena": "prancha"})
+        (p.controle / "elenco-tentativa.json").unlink(missing_ok=True)
+        with mock.patch.object(estudio, "_iniciar_job", return_value="j2") as job:
+            self.assertFalse(estudio._elenco_automatico(perfis.Perfil(self.pid)))
+        job.assert_not_called()
+
     def test_retrato_com_id_invalido(self):
         self.assertEqual(self.cliente.get(f"/p/{self.pid}/elenco/..%2Fperfil.png").status_code, 404)
         self.assertEqual(self.cliente.get(f"/p/{self.pid}/elenco/zeca.png").status_code, 404)

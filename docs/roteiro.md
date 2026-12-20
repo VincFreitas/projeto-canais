@@ -111,7 +111,8 @@ na palavra em que são ditas. A animação fica em `cenas/<slug>.prancha.json` (
 O vídeo inteiro vira um desenho animado: personagens 2D articulados (o elenco fixo do canal, de 4 a 6, cada um com a
 sua voz) dentro de cenários 3D, com câmera de chicote entre os cenários. O roteiro é um diálogo: cada cena traz `quem`
 (`narrador` na primeira e na última; no meio, o id de um personagem do elenco). Um roteiro avulso pode trazer o próprio
-`"elenco"` (`{"personagens": [...]}`), que vale no lugar do do canal (o `roteiros/exemplo-bonecos.json` faz assim).
+`"elenco"` (`{"personagens": [...]}`), que só vale quando o canal não tem elenco (o `roteiros/exemplo-bonecos.json`
+faz assim).
 
 ```json
 {"motor_cena": "bonecos",

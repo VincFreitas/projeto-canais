@@ -997,7 +997,11 @@ pre.log { border-radius: 10px; }
 .elenco-retrato { display: block; width: 100%; height: 220px; object-fit: contain; border-radius: var(--raio);
   background: var(--neutro); }
 .elenco-sem { display: grid; place-items: center; font-size: 64px; font-weight: 700; color: var(--suave); }
-.elenco-voz { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 0; }
-.elenco-voz label { margin: 0; }
-.elenco-voz select { flex: 1 1 120px; min-width: 0; }
+.elenco-voz-atual { margin: 6px 0 0; }
 .elenco-amostra { width: 100%; height: 36px; }
+.elenco-trocar summary { cursor: pointer; color: var(--suave); }
+.elenco-opcoes { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0; }
+.elenco-opcao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-radius: var(--raio);
+  background: var(--neutro); }
+.elenco-opcao span { flex: 1 1 100%; font-weight: 600; }
+.elenco-opcao audio { flex: 1 1 140px; min-width: 0; height: 32px; }

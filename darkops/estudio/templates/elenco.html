@@ -46,20 +46,25 @@
     {% endif %}
     <h3>{{ x.nome }}</h3>
     <p class="dica">{{ x.papel }}</p>
-    <form method="post" class="elenco-voz">
-      <input type="hidden" name="acao" value="voz"><input type="hidden" name="id" value="{{ x.id }}">
-      <label for="voz-{{ x.id }}">Voz</label>
-      <select id="voz-{{ x.id }}" name="voz">
-        {% for v in vozes if not x.genero or not v.genero or v.genero == x.genero %}
-        {% set dono = usadas.get(v.voz) if v.voz != x.voz else none %}
-        <option value="{{ v.voz }}" {{ 'selected' if v.voz == x.voz }} {{ 'disabled' if dono }}>{{ v.nome }}{{ ' (voz de ' ~ dono ~ ')' if dono }}</option>
-        {% endfor %}
-      </select>
-      <button class="botao secundario">Trocar</button>
-    </form>
+    <p class="elenco-voz-atual">Voz: <strong>{{ nomes_voz.get(x.voz, x.voz) }}</strong></p>
     {% if amostras.get(x.voz) %}
     <audio class="elenco-amostra" controls preload="none" src="{{ amostras[x.voz] }}" aria-label="Ouvir a voz de {{ x.nome }}"></audio>
     {% endif %}
+    <details class="elenco-trocar">
+      <summary>Ouvir outras vozes e trocar</summary>
+      <form method="post" class="elenco-opcoes">
+        <input type="hidden" name="acao" value="voz"><input type="hidden" name="id" value="{{ x.id }}">
+        {% for v in vozes if v.voz != x.voz and not usadas.get(v.voz) and (not x.genero or not v.genero or v.genero == x.genero) %}
+        <div class="elenco-opcao">
+          <span>{{ v.nome }}</span>
+          {% if v.url %}<audio controls preload="none" src="{{ v.url }}" aria-label="Ouvir a voz {{ v.nome }}"></audio>{% endif %}
+          <button class="botao secundario" name="voz" value="{{ v.voz }}">Usar</button>
+        </div>
+        {% else %}
+        <p class="dica">Nenhuma outra voz livre deste gênero.</p>
+        {% endfor %}
+      </form>
+    </details>
   </div>
   {% endfor %}
 </div>

@@ -255,13 +255,14 @@ class Comandos(unittest.TestCase):
         for cmd in ("bonecos-testar", "bonecos-escrever", "elenco"):
             self.assertIn(f"### `{cmd}`", texto)
 
-    def test_elenco_do_roteiro_vale_no_lugar_do_canal(self):
+    def test_elenco_do_roteiro_so_vale_sem_elenco_no_canal(self):
         rot = json.loads((RAIZ / "roteiros" / "exemplo-bonecos.json").read_text(encoding="utf-8"))
         elenco = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
-        self.assertEqual(bonecos.falantes(rot, elenco), ["eng", "est"])
         coreo = json.loads((DADOS / "exemplo-bonecos.bonecos.json").read_text(encoding="utf-8"))
-        self.assertEqual(bonecos.validar(coreo, rot, elenco)[0], [])
-        self.assertEqual(set(bonecos.vozes_do_video(rot, elenco, "N")), {"narrador", "eng", "est"})
+        self.assertEqual(bonecos.falantes(rot, None), ["eng", "est"])          # exemplo avulso: o elenco dele
+        self.assertEqual(bonecos.validar(coreo, rot, None)[0], [])
+        self.assertEqual(set(bonecos.vozes_do_video(rot, None, "N")), {"narrador", "eng", "est"})
+        self.assertTrue(bonecos.validar(coreo, rot, elenco)[0])                # canal com elenco: só o aprovado
 
 
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
@@ -344,8 +345,65 @@ class Pagina(unittest.TestCase):
         self.assertIn("whoosh", {e[1] for e in efeitos})   # o chicote tem som
         self.assertEqual(relatorio["problemas"], [], relatorio)
 
-    def test_sem_erro_de_js_e_sem_proibido(self):
+    def test_sem_erro_de_js(self):
         self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])
+
+    def test_pagina_sem_rede_nem_websocket(self):
+        """Nem um efeito escrito para escapar do filtro de texto chega à rede: WebSocket, WebRTC e fetch morrem."""
+        import socket
+        import threading
+        servidor = socket.socket()
+        servidor.bind(("127.0.0.1", 0))
+        servidor.listen(5)
+        servidor.settimeout(.2)
+        porta, conexoes = servidor.getsockname()[1], []
+
+        def aceitar():
+            for _ in range(25):
+                try:
+                    conexoes.append(servidor.accept()[0])
+                except OSError:
+                    pass
+        fio = threading.Thread(target=aceitar)
+        fio.start()
+        with bonecos.pagina(108, 192) as (pg, _):
+            pg.evaluate("""p => {
+                try { new globalThis["Web" + "Socket"]("ws://127.0.0.1:" + p); } catch (e) {}
+                try { new globalThis["RTC" + "PeerConnection"]({iceServers: [{urls: "stun:127.0.0.1:" + p}]}); } catch (e) {}
+                try { globalThis["fe" + "tch"]("http://127.0.0.1:" + p + "/x").catch(() => 0); } catch (e) {}
+            }""", porta)
+            pg.wait_for_timeout(1500)
+        fio.join()
+        servidor.close()
+        for c in conexoes:
+            c.close()
+        self.assertEqual(conexoes, [])
+
+    def test_coreografia_reprovada_na_conferencia_cai_na_simples(self):
+        rot = json.loads((RAIZ / "roteiros" / "exemplo-bonecos.json").read_text(encoding="utf-8"))
+        coreo = json.loads((DADOS / "exemplo-bonecos.bonecos.json").read_text(encoding="utf-8"))
+        for plano in coreo["planos"]:                      # a câmera sempre no estagiário: a engenheira fala fora
+            plano["camera"] = {"tipo": "aproxima", "alvo": "est"}
+        coreo.pop("efeito", None)
+
+        def narrar(i, cena, voz):
+            return bonecos_teste.wav_mudo(1.0), bonecos_teste.palavras(cena["texto"], 1.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            arq = Path(tmp) / "ruim.bonecos.json"
+            arq.write_text(json.dumps(coreo), encoding="utf-8")
+            with mock.patch.object(bonecos, "renderizar", bonecos_teste.render_falso), \
+                    mock.patch.object(bonecos, "arquivo", lambda slug: arq):
+                bonecos.produzir(rot, "exemplo-bonecos", Path(tmp), narrar, 0.3, {"narrador": "N", "eng": "E", "est": "S"})
+            relatorio = json.loads((Path(tmp) / "bonecos-conferencia.json").read_text(encoding="utf-8"))
+            usado = json.loads((Path(tmp) / "bonecos" / "dados.json").read_text(encoding="utf-8"))
+        self.assertEqual(relatorio["problemas"], [], relatorio)
+        self.assertTrue(any("conferência" in a and "simples" in a for a in relatorio["avisos"]), relatorio["avisos"])
+        self.assertFalse(all(p["camera"].get("alvo") == "est" for p in usado["planos"]))
+
+
+class JsProibido(unittest.TestCase):
+    """Sem navegador: roda também no CI."""
+    def test_sem_proibido(self):
         for arq in sorted((RAIZ / "web" / "bonecos").rglob("*.js")):
             texto = arq.read_text(encoding="utf-8")
             for rx, msg in bonecos.PROIBIDO_JS:
@@ -417,9 +475,6 @@ class Render(unittest.TestCase):
             self.assertAlmostEqual(bonecos_teste.ffprobe(mudo)["duracao"], 4.0, delta=0.05)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
 class Retratos(unittest.TestCase):
@@ -446,3 +501,174 @@ class Retratos(unittest.TestCase):
             bonecos.elenco_gravar(perfil, elenco)
             self.assertEqual(len(bonecos.retratos(perfil)), len(elenco["personagens"]))
             self.assertEqual(len(list((Path(tmp) / "elenco").glob("*.png"))), len(elenco["personagens"]))
+
+
+def _ffmpeg() -> bool:
+    from darkops.render import FFMPEG
+    import shutil
+    return Path(FFMPEG).is_file() or bool(shutil.which(str(FFMPEG)))
+
+
+@unittest.skipUnless(_ffmpeg(), "precisa do ffmpeg")
+class RetomadaSegura(unittest.TestCase):
+    """Trecho pronto só é reaproveitado se for do mesmo conteúdo: roteiro editado, voz trocada ou coreografia refeita
+    refazem os trechos (senão o vídeo sairia com os quadros velhos sob o áudio novo)."""
+    def test_trecho_de_outro_conteudo_e_refeito(self):
+        import subprocess
+
+        from darkops import palco_web
+        from darkops.render import FFMPEG
+        feitos = []
+
+        def trecho(d, ini, fim, saida, largura, altura):
+            feitos.append(ini)
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:r=30",
+                            "-frames:v", str(fim - ini), "-c:v", "libx264", "-pix_fmt", "yuv420p", str(saida)], check=True)
+        d = bonecos_teste.dados_minimos(2.5)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bonecos, "TRECHO_S", 1.0), \
+                mock.patch.object(bonecos, "_medir", return_value="alta"), mock.patch.object(palco_web, "_motor", "gpu"), \
+                mock.patch.object(bonecos, "_trecho", trecho):
+            pasta = Path(tmp) / "bonecos"
+            pasta.mkdir()
+
+            def render(dados):
+                (pasta / "dados.json").write_text(json.dumps(dados), encoding="utf-8")
+                feitos.clear()
+                bonecos.renderizar(pasta, Path(tmp) / "mudo.mp4", 2.5, 64, 64)
+                return len(feitos)
+            self.assertEqual(render(d), 3)
+            self.assertEqual(render(d), 0)                         # nada mudou: tudo reaproveitado
+            (pasta / "trecho-001.mp4").unlink()
+            self.assertEqual(render(d), 1)                         # interrompido: só o que falta
+            outro = copy.deepcopy(d)
+            outro["cenas"][0]["texto"] = "Outra fala agora"
+            self.assertEqual(render(outro), 3)                     # conteúdo novo: refaz tudo
+
+
+class ElencoDoRoteiro(unittest.TestCase):
+    def setUp(self):
+        self.canal = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+        self.rot = json.loads((RAIZ / "roteiros" / "exemplo-bonecos.json").read_text(encoding="utf-8"))
+
+    def test_elenco_do_canal_vale_sobre_o_do_roteiro(self):
+        self.assertIs(bonecos.elenco_do_video(self.rot, self.canal), self.canal)
+        self.assertIs(bonecos.elenco_do_video(self.rot, None), self.rot["elenco"])     # vídeo avulso, sem canal
+
+    def test_voz_fora_do_catalogo_vira_uma_livre_do_mesmo_genero(self):
+        rot = copy.deepcopy(self.rot)
+        rot["elenco"]["personagens"][0]["voz"] = 'pt-BR-X"/><break time="9s"/>'
+        rot["convidados"] = [dict(rot["elenco"]["personagens"][1], id="zeca", voz="voz-inventada")]
+        catalogo = {v["voz"]: v["genero"] for v in bonecos.vozes_elenco("pt-BR")}
+        vozes = bonecos.vozes_do_video(rot, None, "pt-BR-FranciscaNeural", "pt-BR")
+        self.assertEqual(vozes["est"], rot["elenco"]["personagens"][1]["voz"])
+        self.assertEqual(catalogo.get(vozes["eng"]), "F")
+        self.assertEqual(catalogo.get(vozes["zeca"]), "M")
+        self.assertEqual(len(set(vozes.values())), len(vozes), vozes)       # ninguém com a voz de outro
+        self.assertEqual(vozes, bonecos.vozes_do_video(rot, None, "pt-BR-FranciscaNeural", "pt-BR"))   # sempre a mesma
+
+    def test_convidado_com_medida_fora_da_faixa_e_ajustado(self):
+        rot = {"motor_cena": "bonecos", "cenas": [{"texto": "Oi.", "quem": "narrador"},
+               {"texto": "Eu sou alto demais.", "quem": "zeca"}, {"texto": "Comente.", "quem": "narrador"}]}
+        zeca = copy.deepcopy(self.canal["personagens"][0])
+        zeca.update(id="zeca", nome="Zeca")
+        zeca["aparencia"]["altura"] = 3.0
+        rot["convidados"] = [zeca]
+        coreo = bonecos.simples(rot, self.canal)
+        probs, avisos = bonecos.validar(coreo, rot, self.canal)
+        self.assertEqual(probs, [])
+        self.assertTrue(any("altura" in a for a in avisos), avisos)
+        falas = bonecos_teste.falas_sinteticas([c["texto"] for c in rot["cenas"]], 1.0)
+        d, _ = bonecos.dados(rot, coreo, self.canal, falas, {})
+        self.assertEqual(d["personagens"]["zeca"]["aparencia"]["altura"], bonecos.FAIXAS["altura"][1])
+
+
+class Narracao(unittest.TestCase):
+    def test_narrador_com_o_motor_do_canal_e_personagens_com_auto(self):
+        pedidos = []
+        with mock.patch("darkops.narracao.narrar", lambda texto, m, v, vel, idioma, base: pedidos.append((m, v)) or (base, [])):
+            narrar = bonecos.narrar_falas("kokoro", "+0%", "pt", Path("audio"))
+            narrar(0, {"texto": "Oi.", "quem": "narrador"}, "pf_dora")
+            narrar(1, {"texto": "Olá.", "quem": "lia"}, "pt-BR-ThalitaMultilingualNeural")
+            narrar(2, {"texto": "Sem quem."}, "pf_dora")
+        self.assertEqual(pedidos, [("kokoro", "pf_dora"), ("auto", "pt-BR-ThalitaMultilingualNeural"), ("kokoro", "pf_dora")])
+
+    def test_personagem_na_voz_reserva_vira_aviso(self):
+        rot = {"cenas": [{"texto": "Oi.", "quem": "narrador"}, {"texto": "Olá.", "quem": "lia"},
+                         {"texto": "E aí.", "quem": "beto"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, usado in enumerate(("kokoro", "piper", "azure"), 1):     # as falas contam do 1, como na narração
+                (Path(tmp) / f"{i:02d}.json").write_text(json.dumps({"motor_usado": usado}), encoding="utf-8")
+            avisos = bonecos.avisos_reserva(rot, Path(tmp))
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("lia", avisos[0])
+
+    def test_testar_usa_a_aparencia_do_canal(self):
+        perfil = SimpleNamespace(pasta=Path("x"), dados={"legenda_cor": "#123456", "cor_marca": "#abcdef", "mercado": "pt-BR"})
+        rot = RAIZ / "roteiros" / "exemplo-bonecos.json"
+        visto = {}
+
+        def dados(roteiro, coreo, elenco, falas, aparencia, slug=""):
+            visto.update(aparencia)
+            raise SystemExit("parou aqui")
+        falso = lambda i, c, v: (Path("a.wav"), bonecos_teste.palavras(c["texto"], 1.0))
+        with mock.patch("darkops.perfis.carregar", return_value=perfil), mock.patch.object(bonecos, "dados", dados), \
+                mock.patch.object(bonecos, "narrar_falas", return_value=falso), \
+                mock.patch.object(bonecos, "_duracao_wav", return_value=1.0, create=True):
+            with self.assertRaises(SystemExit):
+                bonecos.testar(rot)
+        self.assertEqual(visto.get("legenda_cor"), "#123456")
+
+
+class Cortados(unittest.TestCase):
+    def test_quem_escuta_cortado_pela_borda_no_plano_geral(self):
+        caixas = {"lia": [400, 600, 700, 1800], "beto": [-200, 600, 150, 1800], "nina": [900, 600, 1050, 1800]}
+        self.assertEqual(bonecos.cortados(caixas, "lia", 1080, 1920, "geral"), ["beto"])
+        self.assertEqual(bonecos.cortados(caixas, "lia", 1080, 1920, "aproxima"), [])   # close: o resto pode sair
+        caixas["beto"] = [-500, 600, -100, 1800]                                         # fora de todo: não aparece
+        self.assertEqual(bonecos.cortados(caixas, "lia", 1080, 1920, "geral"), [])
+
+
+class Aprovacao(unittest.TestCase):
+    def test_aprovacao_automatica_confere_quem_pelo_elenco_do_canal(self):
+        from darkops import aprovacao, perfis
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(perfis, "PERFIS", Path(tmp) / "perfis"):
+            p = perfis.Perfil("canal-teste")
+            p.salvar({"motor_cena": "bonecos", "mercado": "pt-BR"})
+            (p.pasta / "elenco.json").write_text((DADOS / "elenco.json").read_text(encoding="utf-8"), encoding="utf-8")
+            p.fila.mkdir(parents=True, exist_ok=True)
+            rot = p.fila / "teste.json"
+            rot.write_text(json.dumps({"slug": "teste", "cenas": [{"texto": "Oi, sabia disso?", "quem": "narrador"},
+                           {"texto": "Eu sei.", "quem": "lia"}, {"texto": "Comente.", "quem": "narrador"}]}),
+                           encoding="utf-8")
+            video = Path(tmp) / "teste-vertical.mp4"
+            video.write_bytes(b"0")
+            with mock.patch.object(aprovacao, "_video", return_value=video), \
+                    mock.patch.object(aprovacao, "_conferencias", return_value={"visual": {"nota": 9, "achados": []}}):
+                motivos = aprovacao.avaliar(p, rot, revisar=False)
+        self.assertFalse([m for m in motivos if "elenco" in m], motivos)
+
+    def test_problema_da_conferencia_dos_bonecos_segura_a_aprovacao(self):
+        from darkops import aprovacao, config, perfis
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(perfis, "PERFIS", Path(tmp) / "perfis"), \
+                mock.patch.object(config, "OBRA", Path(tmp) / "obra"):
+            p = perfis.Perfil("canal-teste")
+            p.salvar({"motor_cena": "bonecos", "mercado": "pt-BR"})
+            p.fila.mkdir(parents=True, exist_ok=True)
+            rot = p.fila / "teste.json"
+            rot.write_text(json.dumps({"slug": "teste", "formato": "vertical", "cenas": [{"texto": "Comente.",
+                                                                                            "quem": "narrador"}]}),
+                           encoding="utf-8")
+            rel = Path(tmp) / "obra" / "teste" / "vertical" / "bonecos-conferencia.json"
+            rel.parent.mkdir(parents=True)
+            rel.write_text(json.dumps({"problemas": ["fala 2: eng fala com o rosto fora do quadro"], "avisos": []}),
+                           encoding="utf-8")
+            video = Path(tmp) / "teste-vertical.mp4"
+            video.write_bytes(b"0")
+            with mock.patch.object(aprovacao, "_video", return_value=video), \
+                    mock.patch.object(aprovacao, "_conferencias", return_value={"visual": {"nota": 9, "achados": []}}):
+                motivos = aprovacao.avaliar(p, rot, revisar=False)
+        self.assertTrue(any("rosto fora do quadro" in m for m in motivos), motivos)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -85,21 +85,22 @@ ALVO_MS = 200  # tempo por quadro que a qualidade automática procura (vídeo de
 _qualidade: dict[str, str] = {}  # por visual, medida na primeira cena
 
 
-def _abrir(p):
+def _abrir(p, extra: list[str] | None = None):
     """Chromium para desenhar o 3D, com o motor mais rápido que a máquina tiver: placa de vídeo (dedicada ou
     integrada), depois WARP, depois SwiftShader. Confere o que o Chromium ligou de verdade, porque sem placa ele cai
     sozinho no SwiftShader, que é 3,6 vezes mais lento que o WARP. DARKOPS_3D_GPU=0 no .env pula a placa de vídeo;
-    DARKOPS_3D_MOTOR=gpu|warp|swiftshader fixa um."""
+    DARKOPS_3D_MOTOR=gpu|warp|swiftshader fixa um. `extra`: mais opções do Chromium (a rede fechada dos bonecos)."""
     global _motor
     import os
+    extra = list(extra or [])
     if _motor:
-        return p.chromium.launch(args=MOTORES[_motor])
+        return p.chromium.launch(args=MOTORES[_motor] + extra)
     fixo = os.getenv("DARKOPS_3D_MOTOR", "").strip().lower()
     ordem = [fixo] if fixo in MOTORES else [m for m in MOTORES if m != "gpu" or os.getenv("DARKOPS_3D_GPU", "1") != "0"]
     for motor in ordem:
         navegador = None
         try:
-            navegador = p.chromium.launch(args=MOTORES[motor])
+            navegador = p.chromium.launch(args=MOTORES[motor] + extra)
             pagina = navegador.new_page()
             placa = pagina.evaluate(_PLACA_JS).lower()
             pagina.close()
@@ -107,7 +108,7 @@ def _abrir(p):
             placa = ""
         if placa and (motor != "gpu" or not any(n in placa for n in _PROCESSADOR)) or motor == ordem[-1]:
             if navegador is None:
-                navegador = p.chromium.launch(args=MOTORES[motor])
+                navegador = p.chromium.launch(args=MOTORES[motor] + extra)
             _motor = motor
             print(f"  3D desenhado por: {motor}" + (f" ({placa[:70]})" if placa else ""), flush=True)
             return navegador

@@ -13,10 +13,37 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 TELAS = ["/", "/abertura", "/progresso", "/saude", "/configuracoes", "/sobre", "/perfis"]
+# telas de um canal: abertas com um canal de demonstração numa pasta temporária (o elenco de teste dos bonecos)
+TELAS_CANAL = ["/p/demonstracao/elenco"]
 LARGURAS = [320, 375, 768, 1920]
 
 
+def _canal_demonstracao(pasta: Path) -> None:
+    import shutil
+
+    from darkops import perfis
+    with _pasta_perfis(pasta):
+        p = perfis.Perfil("demonstracao")
+        p.salvar({"nome": "Canal de Demonstração", "arroba": "@demonstracao", "motor_cena": "bonecos",
+                  "mercado": "pt-BR", "plataformas": ["youtube"]})
+        shutil.copyfile(Path(__file__).parent / "dados" / "bonecos" / "elenco.json", p.pasta / "elenco.json")
+
+
+def _pasta_perfis(pasta: Path):
+    from unittest import mock
+
+    from darkops import perfis
+    return mock.patch.object(perfis, "PERFIS", pasta)
+
+
+def _nada():
+    import contextlib
+    return contextlib.nullcontext()
+
+
 def main() -> int:
+    import tempfile
+
     from playwright.sync_api import Error, sync_playwright
     from werkzeug.serving import make_server
 
@@ -27,6 +54,9 @@ def main() -> int:
     os.environ["PORT"] = str(porta)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     falhas, testados = [], []
+    temporaria = tempfile.TemporaryDirectory()
+    demo = Path(temporaria.name) / "perfis"
+    _canal_demonstracao(demo)
     with sync_playwright() as p:
         for nome in ("chromium", "firefox", "webkit"):
             try:
@@ -45,8 +75,13 @@ def main() -> int:
                 pg.on("console", lambda m, lista=erros: lista.append(f"CSP: {m.text}") if m.type == "error" and (
                     "Content Security Policy" in m.text or "Content-Security-Policy" in m.text
                     or "Refused to" in m.text) else None)
-                for tela in TELAS:
-                    resposta = pg.goto(f"http://127.0.0.1:{porta}{tela}", wait_until="load")
+                for tela in TELAS + TELAS_CANAL:
+                    with _pasta_perfis(demo) if tela in TELAS_CANAL else _nada():
+                        resposta = pg.goto(f"http://127.0.0.1:{porta}{tela}", wait_until="load")
+                    if tela in TELAS_CANAL:   # com tudo aberto (a lista de vozes também tem de caber)
+                        if not pg.evaluate("document.querySelectorAll('.elenco-pessoa').length"):
+                            falhas.append(f"{rotulo} {tela}: a tela não mostrou o elenco")
+                        pg.evaluate("document.querySelectorAll('details').forEach(d => { d.open = true; })")
                     if resposta and resposta.status >= 500:
                         falhas.append(f"{rotulo} {tela}: HTTP {resposta.status}")
                     lateral = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
@@ -61,6 +96,7 @@ def main() -> int:
                 pg.close()
             nav.close()
     servidor.shutdown()
+    temporaria.cleanup()
     print(f"motores testados: {', '.join(testados) or 'nenhum'}")
     print("\n".join(falhas) or "tudo certo")
     return 1 if falhas or not testados else 0

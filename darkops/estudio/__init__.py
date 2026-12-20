@@ -2285,6 +2285,7 @@ def elenco_pagina(pid):
     vozes = bonecos.vozes_elenco(mercado)
     return render_template("elenco.html", p=p, d=p.dados, elenco=elenco, pessoas=pessoas, retratos=retratos,
                            vozes=vozes, amostras={v["voz"]: v.get("url") for v in vozes},
+                           nomes_voz={v["voz"]: v.get("nome") or v["voz"] for v in vozes},
                            usadas={x.get("voz"): x.get("nome", x.get("id")) for x in pessoas},
                            problemas=bonecos.elenco_validar(elenco, mercado) if elenco else [])
 
@@ -2467,12 +2468,36 @@ def _vigiar_palavra() -> None:
         time.sleep(15 * 60)
 
 
+ELENCO_NOVA_TENTATIVA_S = 3600   # elenco que não saiu (limite do Claude, sem internet) tenta de novo depois disso
+
+
+def _elenco_automatico(p) -> bool:
+    """Canal que passou para bonecos e ainda não tem elenco: começa a tarefa que cria o elenco (o dono só ouve,
+    troca o que quiser e aprova na aba Elenco). Uma tentativa por hora, no máximo."""
+    from .. import bonecos
+    if p.dados.get("motor_cena") != "bonecos" or bonecos.elenco_ler(p) is not None:
+        return False
+    marca = p.controle / "elenco-tentativa.json"
+    try:
+        if time.time() - float(json.loads(marca.read_text(encoding="utf-8")).get("em", 0)) < ELENCO_NOVA_TENTATIVA_S:
+            return False
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    marca.parent.mkdir(parents=True, exist_ok=True)
+    marca.write_text(json.dumps({"em": time.time()}), encoding="utf-8")
+    _iniciar_job(p, "Criar elenco", [["elenco", "--criar"]])
+    return True
+
+
 def _vigiar_levas_adiadas() -> None:
-    """A produção espera a configuração do canal terminar: a cada 2 min, começa a leva guardada de quem já está pronto."""
+    """A produção espera a configuração do canal terminar: a cada 2 min, começa a leva guardada de quem já está pronto
+    e cria o elenco do canal que passou para bonecos."""
     from .. import leva
     while True:
         for p in listar():
             try:
+                if _elenco_automatico(p):
+                    print(f"{p.dados.get('nome', p.id)} passou para bonecos: criando o elenco")
                 if leva.retomar_adiada(p):
                     print(f"configuração de {p.dados.get('nome', p.id)} pronta: leva adiada iniciada")
             except (SystemExit, OSError, ValueError) as erro:

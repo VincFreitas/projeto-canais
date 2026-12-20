@@ -47,7 +47,7 @@ As cinco entradas mais prováveis de quebrar sem que um teste de tarefa pegue:
 
 ## Fontes
 
-- `obra/demo-2d3d-2/` na pasta principal, `C:\Users\Vinic\canais-dark\obra\demo-2d3d-2\`, fora do Git. A demonstração 2 tem 63,4 s, 1902 quadros e levou 260 s numa RTX 3050 (2026-12-19).
+- `obra/demo-2d3d-2/` na pasta principal do projeto, fora do Git. A demonstração 2 tem 63,4 s, 1902 quadros e levou 260 s numa RTX 3050 (2026-12-19).
 - `darkops/prancha.py`:
   - `escrever` em 389-418;
   - `produzir` em 303-342;
@@ -340,7 +340,7 @@ class Elenco(unittest.TestCase):
 
 **Cobre:** critério 4. **Produz:** `window.__bonecos.iniciar`, `quadro`, `info` e `caixas`.
 
-Faça o porte de `C:\Users\Vinic\canais-dark\obra\demo-2d3d-2\boneco.js` e da camada procedural de `cena.html`:
+Faça o porte de `obra/demo-2d3d-2/boneco.js` e da camada procedural de `cena.html`:
 - visemas pelas letras, suavizados em ±0,028 s;
 - piscada com semente;
 - respiração;
@@ -515,7 +515,7 @@ Contrato do efeito: `export function efeito(kit, cena) -> {atualizar(t)}`.
 
 **Cobre:** critério 1, o refeito da demonstração 2.
 
-O roteiro de exemplo é o de `C:\Users\Vinic\canais-dark\obra\demo-2d3d-2\roteiro.json`, com `quem` em cada cena:
+O roteiro de exemplo é o de `obra/demo-2d3d-2/roteiro.json`, com `quem` em cada cena:
 - `narrador` na primeira e na última;
 - `eng` e `est` no meio.
 
@@ -564,7 +564,7 @@ A coreografia de teste repete os planos da demonstração:
   - `... -m unittest tests.test_bonecos tests.test_docs -v`. Esperado: `OK`.
   - Depois, `.\dark.ps1 bonecos-testar roteiros\exemplo-bonecos.json --coreografia tests\dados\bonecos\exemplo-bonecos.bonecos.json` grava a folha. Esperado: sem `PROBLEMA:`.
 - [ ] **Passo 5: commit.** `git commit -am "Motor de bonecos: produção, teste e comandos; refaz a demonstração 2 por JSON"`.
-- [ ] **Passo 6: aceite do dono (critério 1).** Mostre lado a lado a folha nova e `C:\Users\Vinic\canais-dark\obra\demo-2d3d-2\folha-final.jpg`. O dono julga se estão equivalentes.
+- [ ] **Passo 6: aceite do dono (critério 1).** Mostre lado a lado a folha nova e `obra/demo-2d3d-2/folha-final.jpg`. O dono julga se estão equivalentes.
 
 ### Tarefa 11: roteiro em diálogo e coreografia pela leva
 

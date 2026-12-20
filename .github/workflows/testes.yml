@@ -47,6 +47,9 @@ jobs:
   navegadores:
     name: Estúdio em Chromium, Firefox e WebKit
     runs-on: ubuntu-latest
+    env:
+      # a pasta de navegadores que o app usa (darkops/apps.py): a página dos bonecos só roda com o Chromium dali
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/dados/apps/ms-playwright
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -57,8 +60,15 @@ jobs:
         run: |
           python -m pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium firefox webkit
+          npm ci --prefix web
       - name: Telas em 320, 375, 768 e 1920 px
         run: python tests/navegadores.py
+      - name: Página dos bonecos (SwiftShader, o mesmo quadro sai igual)
+        env:
+          PYTHONIOENCODING: utf-8
+          DARKOPS_3D_MOTOR: swiftshader
+          DARKOPS_3D_QUALIDADE: minima
+        run: python -m unittest tests.test_bonecos -v
 
   seguranca:
     name: Falhas conhecidas nos pacotes
