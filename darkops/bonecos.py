@@ -828,3 +828,131 @@ def renderizar(pasta: Path, mudo: Path, total: float, largura: int = 1080, altur
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg falhou ao emendar os trechos: {proc.stderr[-600:]}")
+
+
+# ------------------------------------------------------------------------------------------------ conferência
+
+CORTE_MAX = .15        # mais que isso da caixa de quem fala fora do quadro (lados ou cabeça) é problema
+SOBREPOSTAS_MAX = .6   # duas pessoas com mais que isso da menor caixa uma sobre a outra é problema
+
+
+def fora_do_quadro(caixa, largura: int, altura: int) -> bool:
+    """Caixa (x0, y0, x1, y1, em pixels) com mais de 15% fora do quadro pelos lados ou por cima. Embaixo não conta:
+    o plano médio corta as pernas de propósito."""
+    x0, y0, x1, y1 = map(float, caixa)
+    area = max(1.0, (x1 - x0) * (y1 - y0))
+    dentro = max(0.0, min(x1, largura) - max(x0, 0)) * max(0.0, y1 - max(y0, 0))
+    return 1 - dentro / area > CORTE_MAX
+
+
+def _sobreposicao(a, b) -> float:
+    """Quanto da menor das duas caixas está sob a outra (0 a 1)."""
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    menor = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return ix * iy / menor if menor > 0 else 0.0
+
+
+def parados(d: dict, inicios: list[float], limite: float = PARADO_MAX_S) -> list[str]:
+    """Trechos de mais de `limite` segundos sem nada começar (gesto, entrada, troca de plano). `inicios` são os
+    instantes em que algo começa."""
+    cenas = d.get("cenas") or []
+    if not cenas:
+        return []
+    ini = min(float(c.get("ini", 0)) for c in cenas)
+    fim = max(float(c.get("ini", 0)) + float(c.get("dur", 0)) for c in cenas)
+    marcos = [ini] + sorted(t for t in inicios if ini <= t <= fim) + [fim]
+    return [f"{a:.1f} s a {b:.1f} s ({b - a:.1f} s) sem gesto nem troca de plano"
+            for a, b in zip(marcos, marcos[1:]) if b - a > limite]
+
+
+def _avisos_voz(d: dict) -> list[str]:
+    """Duas pessoas que falam no vídeo com a mesma voz."""
+    vozes = d.get("vozes") or {}
+    falam = list(dict.fromkeys(c.get("quem") for c in d.get("cenas") or [] if c.get("quem") in vozes))
+    avisos = []
+    for i, a in enumerate(falam):
+        for b in falam[i + 1:]:
+            if vozes[a] == vozes[b]:
+                avisos.append(f"{a} e {b} falam com a mesma voz ({vozes[a]})")
+    return avisos
+
+
+def _alvo_objeto(plano: dict) -> bool:
+    alvo = (plano.get("camera") or {}).get("alvo")
+    return bool(alvo) and any(o.get("id") == alvo for o in plano.get("objetos") or [])
+
+
+def _folha(quadros: list[tuple[float, bytes]], d: dict, destino: Path) -> None:
+    """Folha de contato com os quadros (tempo, quem fala e o começo da fala embaixo de cada um)."""
+    import io
+    import textwrap
+
+    from PIL import Image, ImageDraw, ImageFont
+    vertical = d.get("altura", 1920) >= d.get("largura", 1080)
+    w, h = (240, 427) if vertical else (427, 240)
+    col = 6 if vertical else 4
+    linhas = (len(quadros) + col - 1) // col
+    F = Image.new("RGB", (col * w, linhas * (h + 70)), (16, 16, 16))
+    dr = ImageDraw.Draw(F)
+    try:
+        fonte = ImageFont.truetype("arial.ttf", 13)
+    except OSError:
+        fonte = ImageFont.load_default()
+    for n, (t, q) in enumerate(quadros):
+        x, y = (n % col) * w, (n // col) * (h + 70)
+        F.paste(Image.open(io.BytesIO(q)).convert("RGB").resize((w, h)), (x, y))
+        c = next((c for c in reversed(d.get("cenas") or []) if c["ini"] <= t), {})
+        txt = f"{t:.1f} s · {c.get('quem', '')}: {c.get('texto', '')}"
+        dr.multiline_text((x + 4, y + h + 4), "\n".join(textwrap.wrap(txt, 34 if vertical else 60)[:3]),
+                          fill=(220, 220, 220), font=fonte)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    F.save(destino, quality=85)
+
+
+def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
+    """Confere os dados na página antes do render: quem fala no quadro e inteiro, ninguém em cima de ninguém e a capa
+    com imagem. Avisa trecho parado, voz repetida e o que os instantes avisaram. `folha` grava 12 quadros."""
+    import io
+
+    from PIL import Image
+
+    from .conferir import CAPA_MIN_PCT
+    largura, altura = int(d.get("largura", 1080)), int(d.get("altura", 1920))
+    cenas, planos = d.get("cenas") or [], d.get("planos") or []
+    total = float(d.get("duracao") or max((c["ini"] + c["dur"] for c in cenas), default=0))
+    problemas, avisos = [], list(d.get("avisos") or [])
+    avisos += parados(d, [float(a.get("t", 0)) for a in d.get("acoes") or []] + [float(p.get("ini", 0)) for p in planos])
+    avisos += _avisos_voz(d)
+    with pagina(largura, altura) as (pg, erros):
+        pg.evaluate("d => window.__bonecos.iniciar(d)", d)
+        problemas += [f"página: {e}" for e in erros + pg.evaluate("() => window.__bonecos.info.erros")]
+        for k, c in enumerate(cenas):
+            ps = c.get("palavras") or []
+            t = (ps[0]["inicio"] + ps[-1]["fim"]) / 2 if ps else c["ini"] + c["dur"] / 2
+            plano = max((p for p in planos if p["ini"] <= t), key=lambda p: p["ini"], default={})
+            caixas = pg.evaluate("t => window.__bonecos.caixas(t)", t)
+            quem = c.get("quem")
+            if quem and quem != NARRADOR and not _alvo_objeto(plano):
+                if quem not in caixas:
+                    problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala e não está no plano")
+                elif fora_do_quadro(caixas[quem], largura, altura):
+                    problemas.append(f"fala {k + 1} ({t:.1f} s): {quem} fala fora do quadro ou cortado")
+            ids = list(caixas)
+            for i, a in enumerate(ids):
+                for b in ids[i + 1:]:
+                    if _sobreposicao(caixas[a], caixas[b]) > SOBREPOSTAS_MAX:
+                        problemas.append(f"fala {k + 1} ({t:.1f} s): {a} e {b} um em cima do outro")
+        pg.evaluate("t => window.__bonecos.quadro(t)", 0)
+        cinza = Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("L").resize((108, 192))
+        claros = 100 * sum(1 for v in cinza.getdata() if v > 70) / (108 * 192)
+        if claros < CAPA_MIN_PCT:
+            problemas.append(f"capa vazia: o primeiro quadro tem {claros:.1f}% de pontos claros (mínimo {CAPA_MIN_PCT}%)")
+        if folha is not None and total > 0:
+            quadros = []
+            for n in range(12):
+                t = (n + .5) / 12 * total
+                pg.evaluate("t => window.__bonecos.quadro(t)", t)
+                quadros.append((t, pg.screenshot(type="jpeg", quality=80)))
+            _folha(quadros, d, Path(folha))
+    return {"problemas": list(dict.fromkeys(problemas)), "avisos": list(dict.fromkeys(avisos))}

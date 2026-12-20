@@ -173,6 +173,27 @@ class Efeito(unittest.TestCase):
             self.assertFalse(bonecos._entrega(ruim), ruim)
 
 
+class Conferir(unittest.TestCase):
+    def test_fora_do_quadro(self):
+        self.assertFalse(bonecos.fora_do_quadro((100, 300, 500, 1200), 1080, 1920))
+        self.assertTrue(bonecos.fora_do_quadro((-80, 300, 400, 1200), 1080, 1920))
+        self.assertTrue(bonecos.fora_do_quadro((1200, 300, 1500, 1200), 1080, 1920))
+        self.assertFalse(bonecos.fora_do_quadro((100, 900, 500, 2300), 1080, 1920))   # plano médio corta as pernas
+
+    def test_parados(self):
+        d = {"cenas": [{"ini": 0, "dur": 8}]}
+        self.assertEqual(bonecos.parados(d, [0, 1.5, 3.8, 6.2]), [])
+        self.assertEqual(len(bonecos.parados(d, [0.2, 4.5])), 2)
+
+    def test_sobrepostas(self):
+        self.assertGreater(bonecos._sobreposicao((0, 0, 100, 100), (10, 0, 110, 100)), .6)
+        self.assertEqual(bonecos._sobreposicao((0, 0, 100, 100), (200, 0, 300, 100)), 0)
+
+    def test_voz_repetida_vira_aviso(self):
+        d = {"cenas": [{"quem": "lia"}, {"quem": "beto"}], "vozes": {"lia": "pt-BR-A", "beto": "pt-BR-A"}}
+        self.assertTrue(any("mesma voz" in a for a in bonecos._avisos_voz(d)))
+
+
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
 class Pagina(unittest.TestCase):
     """A página dos bonecos no Chromium, desenhada pelo SwiftShader (igual em qualquer máquina)."""
@@ -221,6 +242,18 @@ class Pagina(unittest.TestCase):
     def test_efeito_que_quebra_desliga_e_o_video_segue(self):
         erros = self._com_efeito("export function efeito(k, c) { return { atualizar(t) { if (t > .5) throw new Error('quebrei'); } }; }")
         self.assertTrue(any("quebrei" in e for e in erros), erros)
+
+    def test_conferir_acusa_quem_fala_fora(self):
+        d = bonecos_teste.dados_minimos(2.0)
+        d["planos"][0]["camera"] = {"tipo": "aproxima", "alvo": "beto"}     # câmera em beto enquanto lia fala
+        with tempfile.TemporaryDirectory() as tmp:
+            r = bonecos.conferir(Path(tmp), d, Path(tmp) / "folha.jpg")
+            self.assertTrue(any("lia" in p for p in r["problemas"]), r)
+            self.assertTrue((Path(tmp) / "folha.jpg").exists())
+        d["planos"][0]["camera"] = {"tipo": "geral"}
+        with tempfile.TemporaryDirectory() as tmp:
+            r = bonecos.conferir(Path(tmp), d)
+            self.assertEqual(r["problemas"], [], r)
 
     def test_sem_erro_de_js_e_sem_proibido(self):
         self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])
