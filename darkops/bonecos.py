@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
+# Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
+"""Motor de bonecos: o vídeo inteiro vira um desenho animado, com personagens 2D articulados (braços e pernas por IK,
+boca pelas letras da fala, piscada com semente) dentro de cenários 3D do three.js e câmera de chicote entre os planos.
+
+A coreografia (cenas/<slug>.bonecos.json, escrita pela leva com a skill coreografar-bonecos) só diz o cenário, a câmera,
+os objetos e as ações de cada plano, cada ação presa a uma palavra da fala. Aqui: catálogo e validação campo a campo,
+o instante de cada ação, a coreografia simples (quando a do Claude não passa), o elenco do canal, a montagem dos dados
+da página (web/bonecos), o render pelo palco 3D em trechos e a conferência. A mixagem final continua em render.juntar.
+"""
+import re
+import unicodedata
+from pathlib import Path
+
+from . import config
+
+WEB = config.RAIZ / "web" / "bonecos"
+VERSAO = 1
+
+CENARIOS = ("sala", "laboratorio", "oficina", "campo", "cidade", "espaco")
+CAMERAS = ("geral", "aproxima", "afasta", "gira", "segue", "sobe_desce", "chicote", "mergulho")
+GESTOS = ("fala", "aponta", "explica", "pensa", "espanta", "ri", "cruza_bracos", "acena", "pula",
+          "agacha", "cai_sentado", "segura", "empurra", "anda")
+EXPRESSOES = ("neutra", "feliz", "surpresa", "medo", "duvida", "brava", "triste", "marota")
+PIADAS = ("fuligem", "arrepio", "cabelo_em_pe", "tremor")
+PECAS_3D = ("caixa", "cilindro", "globo", "seta", "engrenagem", "alavanca", "mola", "foguete")
+LADOS = ("esquerda", "direita")
+
+# medidas do personagem: proporção em relação ao boneco padrão do rig
+FAIXAS = {"altura": (.8, 1.25), "corpo": (.7, 1.4), "cabeca": (.8, 1.3)}
+CABELOS = ("curto", "cacheado", "espetado", "longo", "coque", "careca")
+ACESSORIOS = ("", "oculos", "jaleco", "capacete", "chapeu")
+DETALHES = ("", "gravata", "cracha")
+MANGAS = ("curta", "longa")
+GENEROS = ("F", "M")
+CORES = ("cor_cabelo", "pele", "roupa", "roupa2", "calca", "sapato")
+APARENCIA_OBRIGATORIA = ("altura", "corpo", "cabeca", "cabelo", "cor_cabelo", "pele", "roupa", "calca")
+APARENCIA_CAMPOS = set(FAIXAS) | set(CORES) | {"cabelo", "acessorio", "detalhe", "manga", "sardas"}
+PERSONAGEM_CAMPOS = {"id", "nome", "papel", "genero", "voz", "aparencia"}
+
+PARADO_MAX_S = 3.0
+GRUPO_MIN, GRUPO_MAX, CONVIDADOS_MAX = 4, 6, 1
+NARRADOR = "narrador"
+
+COREO_CAMPOS = {"versao", "planos", "efeito", "capa"}
+PLANO_CAMPOS = {"cena", "cenario", "camera", "objetos", "acoes", "presentes"}
+CAMERA_CAMPOS = {"tipo", "alvo", "lado"}
+OBJETO_CAMPOS = {"id", "peca", "cartao", "onde", "escala", "cor", "gira"}
+ACAO_TIPOS = ("gesto", "expressao", "olhar", "piada", "entra", "sai")
+ACAO_CAMPOS = set(ACAO_TIPOS) | {"quem", "palavra", "ocorrencia", "cena", "alvo", "onde", "lado"}
+EFEITO_CAMPOS = {"cena", "palavra", "ocorrencia"}
+_ID = re.compile(r"^[a-z0-9_]{1,20}$")
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+_CATALOGO_ACAO = {"gesto": GESTOS, "expressao": EXPRESSOES, "piada": PIADAS}
+
+
+def arquivo(slug: str) -> Path:
+    return config.RAIZ / "cenas" / f"{slug}.bonecos.json"
+
+
+def efeito(slug: str) -> Path:
+    return config.RAIZ / "cenas" / f"{slug}.3d.js"
+
+
+def usa(roteiro: dict, slug: str) -> bool:
+    """O canal está no motor de bonecos. Não exige a coreografia: sem ela (ou inválida), a produção usa simples()."""
+    return roteiro.get("motor_cena") == "bonecos"
+
+
+def _norm(palavra: str) -> str:
+    """Palavra para comparar: sem caixa, sem acento e só letras e números."""
+    t = unicodedata.normalize("NFKD", str(palavra)).casefold()
+    return "".join(ch for ch in t if ch.isalnum() and not unicodedata.combining(ch))
+
+
+def palavras_do_texto(texto: str) -> list[str]:
+    return [p for p in (_norm(x) for x in str(texto).split()) if p]
+
+
+def _numero(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def validar_personagem(p: dict) -> list[str]:
+    """Problemas de um personagem (do elenco ou convidado): campos, id e medidas nas faixas. A voz é conferida no
+    catálogo por elenco_validar (depende do mercado do canal)."""
+    if not isinstance(p, dict):
+        return ["personagem não é um objeto"]
+    nome = p.get("id", "?")
+    probs = [f"personagem {nome}: campo desconhecido {c!r}" for c in sorted(set(p) - PERSONAGEM_CAMPOS)]
+    if not isinstance(p.get("id"), str) or not _ID.match(p["id"]) or p["id"] == NARRADOR:
+        probs.append(f"personagem {nome}: id inválido (use de 1 a 20 letras minúsculas, números ou _)")
+    for campo in ("nome", "papel", "voz"):
+        if not isinstance(p.get(campo), str) or not p[campo].strip():
+            probs.append(f"personagem {nome}: falta {campo}")
+    if p.get("genero") not in GENEROS:
+        probs.append(f"personagem {nome}: genero deve ser F ou M")
+    ap = p.get("aparencia")
+    if not isinstance(ap, dict):
+        return probs + [f"personagem {nome}: falta aparencia"]
+    probs += [f"personagem {nome}: aparencia com campo desconhecido {c!r}" for c in sorted(set(ap) - APARENCIA_CAMPOS)]
+    probs += [f"personagem {nome}: aparencia sem {c}" for c in APARENCIA_OBRIGATORIA if c not in ap]
+    for campo, (lo, hi) in FAIXAS.items():
+        if campo in ap and (not _numero(ap[campo]) or not lo <= ap[campo] <= hi):
+            probs.append(f"personagem {nome}: {campo} fora da faixa ({lo} a {hi})")
+    for campo in CORES:
+        if campo in ap and (not isinstance(ap[campo], str) or not _HEX.match(ap[campo])):
+            probs.append(f"personagem {nome}: {campo} deve ser uma cor #rrggbb")
+    for campo, opcoes in (("cabelo", CABELOS), ("acessorio", ACESSORIOS), ("detalhe", DETALHES), ("manga", MANGAS)):
+        if campo in ap and ap[campo] not in opcoes:
+            lista = ", ".join(o or "vazio" for o in opcoes)
+            probs.append(f"personagem {nome}: {campo} {ap[campo]!r} fora do catálogo ({lista})")
+    if "sardas" in ap and not isinstance(ap["sardas"], bool):
+        probs.append(f"personagem {nome}: sardas deve ser true ou false")
+    return probs
+
+
+def _ids_personagens(roteiro: dict, elenco: dict | None) -> set[str]:
+    pessoas = list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
+    return {p["id"] for p in pessoas if isinstance(p, dict) and isinstance(p.get("id"), str)}
+
+
+def _texto_cena(roteiro: dict, i: int) -> str:
+    return str((roteiro.get("cenas") or [])[i].get("texto", ""))
+
+
+def _cena_valida(v, n: int) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v < n
+
+
+def _palavra(roteiro: dict, cena: int, acao: dict, onde: str, avisos: list[str]) -> None:
+    palavra = acao.get("palavra")
+    if palavra is None:
+        avisos.append(f"{onde}: sem palavra, vai para o começo da fala")
+        return
+    alvo = _norm(palavra)
+    vezes = palavras_do_texto(_texto_cena(roteiro, cena)).count(alvo) if alvo else 0
+    ocorrencia = acao.get("ocorrencia", 1)
+    if not vezes:
+        avisos.append(f"{onde}: a palavra {palavra!r} não está na fala da cena {cena}; vai para o começo da fala")
+    elif _numero(ocorrencia) and ocorrencia > vezes:
+        avisos.append(f"{onde}: a palavra {palavra!r} aparece {vezes} vez(es) na cena {cena}, não {ocorrencia}")
+
+
+def _validar_xyz(v, tamanho: int) -> bool:
+    return isinstance(v, list) and len(v) == tamanho and all(_numero(x) and abs(x) <= 200 for x in v)
+
+
+def validar(coreo: dict, roteiro: dict, elenco: dict | None) -> tuple[list[str], list[str]]:
+    """Confere a coreografia campo a campo. Devolve (problemas, avisos): problema trava (a produção usa simples),
+    aviso só vai para a conferência."""
+    probs, avisos = [], []
+    if not isinstance(coreo, dict):
+        return ["a coreografia não é um objeto JSON"], []
+    n = len(roteiro.get("cenas") or [])
+    pessoas = _ids_personagens(roteiro, elenco)
+    probs += [f"campo desconhecido {c!r}" for c in sorted(set(coreo) - COREO_CAMPOS)]
+    if coreo.get("versao") != VERSAO:
+        probs.append(f"versao deve ser {VERSAO}")
+    for p in roteiro.get("convidados") or []:
+        probs += validar_personagem(p)
+    if len(roteiro.get("convidados") or []) > CONVIDADOS_MAX:
+        probs.append(f"no máximo {CONVIDADOS_MAX} convidado por vídeo")
+    planos = coreo.get("planos")
+    if not isinstance(planos, list) or not planos:
+        return probs + ["planos deve ser uma lista com pelo menos um plano"], avisos
+    for k, plano in enumerate(planos):
+        onde = f"plano {k + 1}"
+        if not isinstance(plano, dict):
+            probs.append(f"{onde}: não é um objeto"); continue
+        probs += [f"{onde}: campo desconhecido {c!r}" for c in sorted(set(plano) - PLANO_CAMPOS)]
+        cena = plano.get("cena")
+        if not _cena_valida(cena, n):
+            probs.append(f"{onde}: cena {cena!r} fora do roteiro (0 a {n - 1})"); cena = None
+        if plano.get("cenario") not in CENARIOS:
+            probs.append(f"{onde}: cenário {plano.get('cenario')!r} fora do catálogo ({', '.join(CENARIOS)})")
+        objetos = set()
+        for j, o in enumerate(plano.get("objetos") or []):
+            oo = f"{onde}, objeto {j + 1}"
+            if not isinstance(o, dict):
+                probs.append(f"{oo}: não é um objeto"); continue
+            probs += [f"{oo}: campo desconhecido {c!r}" for c in sorted(set(o) - OBJETO_CAMPOS)]
+            if not isinstance(o.get("id"), str) or not _ID.match(o["id"]) or o["id"] in pessoas:
+                probs.append(f"{oo}: id {o.get('id')!r} inválido ou igual ao de um personagem")
+            else:
+                objetos.add(o["id"])
+            if ("peca" in o) == ("cartao" in o):
+                probs.append(f"{oo}: use peca (3D) ou cartao (peça do ilustrador), uma das duas")
+            elif "peca" in o and o["peca"] not in PECAS_3D:
+                probs.append(f"{oo}: peça {o['peca']!r} fora do catálogo ({', '.join(PECAS_3D)})")
+            elif "cartao" in o and not _cartao_existe(o["cartao"]):
+                probs.append(f"{oo}: cartão {o['cartao']!r} não existe em web/ilustrador/pecas")
+            if "onde" in o and not _validar_xyz(o["onde"], 3):
+                probs.append(f"{oo}: onde deve ser [x, y, z] em metros")
+            if "escala" in o and (not _numero(o["escala"]) or not .1 <= o["escala"] <= 10):
+                probs.append(f"{oo}: escala fora da faixa (0.1 a 10)")
+            if "cor" in o and (not isinstance(o["cor"], str) or not _HEX.match(o["cor"])):
+                probs.append(f"{oo}: cor deve ser #rrggbb")
+            if "gira" in o and not _numero(o["gira"]):
+                probs.append(f"{oo}: gira deve ser um número (voltas por segundo)")
+        alvos = pessoas | objetos
+        presentes = plano.get("presentes")
+        if presentes is not None:
+            if not isinstance(presentes, list) or len(presentes) > 3:
+                probs.append(f"{onde}: presentes deve ser uma lista de até 3 personagens")
+            else:
+                probs += [f"{onde}: presente {q!r} não existe no elenco nem nos convidados"
+                          for q in presentes if q not in pessoas]
+        cam = plano.get("camera")
+        if not isinstance(cam, dict) or cam.get("tipo") not in CAMERAS:
+            tipo = cam.get("tipo") if isinstance(cam, dict) else cam
+            probs.append(f"{onde}: câmera {tipo!r} fora do catálogo ({', '.join(CAMERAS)})")
+        else:
+            probs += [f"{onde}: câmera com campo desconhecido {c!r}" for c in sorted(set(cam) - CAMERA_CAMPOS)]
+            if "alvo" in cam and cam["alvo"] not in alvos:
+                probs.append(f"{onde}: alvo da câmera {cam['alvo']!r} não existe no elenco, convidados ou objetos")
+            if "lado" in cam and cam["lado"] not in LADOS:
+                probs.append(f"{onde}: lado da câmera deve ser esquerda ou direita")
+        acoes = plano.get("acoes") or []
+        if not isinstance(acoes, list):
+            probs.append(f"{onde}: acoes deve ser uma lista"); acoes = []
+        for j, a in enumerate(acoes):
+            ao = f"{onde}, ação {j + 1}"
+            if not isinstance(a, dict):
+                probs.append(f"{ao}: não é um objeto"); continue
+            probs += [f"{ao}: campo desconhecido {c!r}" for c in sorted(set(a) - ACAO_CAMPOS)]
+            if a.get("quem") not in pessoas:
+                probs.append(f"{ao}: quem {a.get('quem')!r} não existe no elenco nem nos convidados")
+            tipos = [t for t in ACAO_TIPOS if t in a]
+            if len(tipos) != 1:
+                probs.append(f"{ao}: cada ação tem um tipo só ({', '.join(ACAO_TIPOS)})")
+            for t in tipos:
+                if t in _CATALOGO_ACAO and a[t] not in _CATALOGO_ACAO[t]:
+                    probs.append(f"{ao}: {t} {a[t]!r} fora do catálogo ({', '.join(_CATALOGO_ACAO[t])})")
+                elif t == "olhar" and a[t] not in alvos | {"camera"}:
+                    probs.append(f"{ao}: olhar {a[t]!r} não é personagem, objeto nem camera")
+                elif t in ("entra", "sai") and a[t] not in LADOS:
+                    probs.append(f"{ao}: {t} deve ser esquerda ou direita")
+            if "alvo" in a and a["alvo"] not in alvos | {"camera"}:
+                probs.append(f"{ao}: alvo {a['alvo']!r} não existe no elenco, convidados ou objetos")
+            if "onde" in a and not _validar_xyz(a["onde"], 2):
+                probs.append(f"{ao}: onde deve ser [x, z] em metros")
+            if "lado" in a and a["lado"] not in LADOS:
+                probs.append(f"{ao}: lado deve ser esquerda ou direita")
+            oc = a.get("ocorrencia", 1)
+            if not isinstance(oc, int) or isinstance(oc, bool) or oc < 1:
+                probs.append(f"{ao}: ocorrencia deve ser um inteiro a partir de 1")
+            cena_acao = a.get("cena", cena)
+            if "cena" in a and not _cena_valida(a["cena"], n):
+                probs.append(f"{ao}: cena {a['cena']!r} fora do roteiro"); cena_acao = None
+            if cena_acao is not None:
+                _palavra(roteiro, cena_acao, a, ao, avisos)
+    ef = coreo.get("efeito")
+    if ef is not None:
+        if not isinstance(ef, dict):
+            probs.append("efeito deve ser um objeto {cena, palavra}")
+        else:
+            probs += [f"efeito: campo desconhecido {c!r}" for c in sorted(set(ef) - EFEITO_CAMPOS)]
+            if not _cena_valida(ef.get("cena"), n):
+                probs.append(f"efeito: cena {ef.get('cena')!r} fora do roteiro")
+            else:
+                _palavra(roteiro, ef["cena"], ef, "efeito", avisos)
+    if "capa" in coreo and (not isinstance(coreo["capa"], str) or len(coreo["capa"]) > 90):
+        probs.append("capa deve ser um texto de até 90 caracteres")
+    return probs, avisos
+
+
+def _cartao_existe(nome) -> bool:
+    if not isinstance(nome, str) or not re.match(r"^[a-z0-9-]{1,40}$", nome):
+        return False
+    return (config.RAIZ / "web" / "ilustrador" / "pecas" / f"{nome}.svg").is_file()

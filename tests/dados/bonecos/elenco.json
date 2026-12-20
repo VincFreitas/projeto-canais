@@ -1,0 +1,25 @@
+{
+  "aprovado": false,
+  "personagens": [
+    {"id": "lia", "nome": "Lia", "papel": "a cientista que explica com calma", "genero": "F",
+     "voz": "pt-BR-ThalitaMultilingualNeural",
+     "aparencia": {"altura": 1.0, "corpo": 1.0, "cabeca": 1.0, "cabelo": "cacheado", "cor_cabelo": "#2d1b12",
+                   "pele": "#c98b5e", "roupa": "#1f8a7a", "roupa2": "#156b5e", "calca": "#26324a",
+                   "sapato": "#26262a", "manga": "longa", "acessorio": "oculos", "detalhe": "cracha"}},
+    {"id": "beto", "nome": "Beto", "papel": "o curioso que pergunta tudo", "genero": "M",
+     "voz": "pt-BR-MacerioMultilingualNeural",
+     "aparencia": {"altura": 0.92, "corpo": 0.9, "cabeca": 1.1, "cabelo": "espetado", "cor_cabelo": "#e0782c",
+                   "pele": "#f1c9a5", "roupa": "#ffcf3a", "roupa2": "#e8b520", "calca": "#3f6fb5",
+                   "sapato": "#fafafa", "manga": "curta", "acessorio": "", "detalhe": "gravata", "sardas": true}},
+    {"id": "nina", "nome": "Nina", "papel": "a engenheira que testa na prática", "genero": "F",
+     "voz": "pt-BR-FranciscaNeural",
+     "aparencia": {"altura": 1.08, "corpo": 0.85, "cabeca": 0.95, "cabelo": "coque", "cor_cabelo": "#5b3a1e",
+                   "pele": "#8d5a3b", "roupa": "#e9e4da", "roupa2": "#c9c2b4", "calca": "#3a3a44",
+                   "sapato": "#5a3a24", "manga": "longa", "acessorio": "capacete", "detalhe": ""}},
+    {"id": "caio", "nome": "Caio", "papel": "o desconfiado que duvida de tudo", "genero": "M",
+     "voz": "pt-BR-JulioNeural",
+     "aparencia": {"altura": 1.18, "corpo": 1.25, "cabeca": 0.9, "cabelo": "curto", "cor_cabelo": "#1a1a1a",
+                   "pele": "#e0ac7e", "roupa": "#b8423a", "roupa2": "#8e2f29", "calca": "#2b2f3a",
+                   "sapato": "#26262a", "manga": "curta", "acessorio": "chapeu", "detalhe": ""}}
+  ]
+}
