@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 // Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
 // Gestos, expressões e piadas visuais: cada um vira passos na timeline GSAP pausada (com antecipação antes e
-// assentamento depois), em unidades de desenho do boneco. Tempos e curvas de docs/movimento.md.
+// assentamento depois), em unidades de desenho do boneco. Tempos e curvas de docs/movimento.md, os mesmos de
+// darkops/camada.py (TEMPO e CURVA; o teste confere).
 // As listas precisam ser iguais às do Python (bonecos.GESTOS, EXPRESSOES e PIADAS; o teste confere).
 
 export const TEMPO = { rapido: .14, medio: .28, lento: .5 };

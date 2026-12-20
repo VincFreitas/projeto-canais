@@ -38,6 +38,8 @@ Código em `darkops/bonecos.py`. A página que desenha fica em `web/bonecos/`: `
 1. **Roteiro em diálogo.** Na leva, o pedido do roteiro manda `quem` em cada cena: `narrador` na primeira e na
    última, o elenco no meio (`bonecos.instrucao_roteiro`). A auditoria dá erro quando o narrador falta numa das pontas
    e quando um `quem` está fora do elenco.
+   Cada fala é narrada pela `narracao.fala_da_cena`, como na Prancha: a `pronuncia` do roteiro e o trecho gravado
+   pelo dono valem também nos bonecos.
 2. **Coreografia.** Depois do roteiro, a leva chama `bonecos.escrever`. Essa chamada usa a skill
    `/coreografar-bonecos` e a tarefa `bonecos`. Ela só pode gravar `cenas/*.bonecos.json` e `cenas/*.3d.js` e rodar
    `bonecos-testar`. O formato completo e o catálogo estão na skill:

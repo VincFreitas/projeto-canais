@@ -584,13 +584,48 @@ class ElencoDoRoteiro(unittest.TestCase):
 
 class Narracao(unittest.TestCase):
     def test_narrador_com_o_motor_do_canal_e_personagens_com_auto(self):
+        """Cada fala passa pela narracao.fala_da_cena (pronúncia do roteiro e trecho gravado valem nos bonecos)."""
         pedidos = []
-        with mock.patch("darkops.narracao.narrar", lambda texto, m, v, vel, idioma, base: pedidos.append((m, v)) or (base, [])):
-            narrar = bonecos.narrar_falas("kokoro", "+0%", "pt", Path("audio"))
-            narrar(0, {"texto": "Oi.", "quem": "narrador"}, "pf_dora")
-            narrar(1, {"texto": "Olá.", "quem": "lia"}, "pt-BR-ThalitaMultilingualNeural")
-            narrar(2, {"texto": "Sem quem."}, "pf_dora")
-        self.assertEqual(pedidos, [("kokoro", "pf_dora"), ("auto", "pt-BR-ThalitaMultilingualNeural"), ("kokoro", "pf_dora")])
+
+        def fala(roteiro, c, i, pasta, m, v, vel, idioma, obra):
+            pedidos.append((m, v, pasta, obra))
+            return Path("a.wav"), []
+        rot = {"cenas": [], "pronuncia": {"NASA": "nása"}}
+        with mock.patch("darkops.narracao.fala_da_cena", fala):
+            narrar = bonecos.narrar_falas(rot, Path("roteiros"), "kokoro", "+0%", "pt", Path("obra"))
+            narrar(1, {"texto": "Oi.", "quem": "narrador"}, "pf_dora")
+            narrar(2, {"texto": "Olá.", "quem": "lia"}, "pt-BR-ThalitaMultilingualNeural")
+            narrar(3, {"texto": "Sem quem."}, "pf_dora")
+        self.assertEqual([(m, v) for m, v, _, _ in pedidos],
+                         [("kokoro", "pf_dora"), ("auto", "pt-BR-ThalitaMultilingualNeural"), ("kokoro", "pf_dora")])
+        self.assertEqual({(pasta, obra) for _, _, pasta, obra in pedidos}, {(Path("roteiros"), Path("obra"))})
+
+    def test_pronuncia_do_roteiro_chega_na_voz(self):
+        from darkops import narracao
+        rot = {"pronuncia": {"NASA": "nása"}, "cenas": [{"texto": "A NASA mediu.", "quem": "lia"}]}
+        visto = {}
+
+        def narrar(texto, motor, voz, vel, idioma, base, pronuncia=None):
+            visto.update(pronuncia or {})
+            return base, []
+        with mock.patch.object(narracao, "narrar", narrar):
+            bonecos.narrar_falas(rot, Path("."), "kokoro", "+0%", "pt", Path("obra"))(1, rot["cenas"][0], "pt-BR-X")
+        self.assertEqual(visto.get("NASA"), "nása")
+
+    def test_tempo_e_curva_iguais_aos_da_camada(self):
+        """docs/movimento.md tem uma fonte só no Python (camada.TEMPO e CURVA); o gestos.js precisa dos mesmos valores."""
+        import re as _re
+
+        from darkops import camada
+        js = (RAIZ / "web" / "bonecos" / "gestos.js").read_text(encoding="utf-8")
+        tempo = dict(_re.findall(r"(\w+):\s*([\d.]+)", _re.search(r"TEMPO = \{([^}]*)\}", js).group(1)))
+        curva = dict(_re.findall(r'(\w+):\s*"([^"]+)"', _re.search(r"CURVA = \{([^}]*)\}", js, _re.S).group(1)))
+        self.assertEqual({k: float(v) for k, v in tempo.items()}, camada.TEMPO)
+        self.assertEqual(curva, camada.CURVA)
+
+    def test_lista_proibida_e_a_do_renderizador(self):
+        from darkops import renderizador
+        self.assertIs(bonecos.PROIBIDO_JS, renderizador._PROIBIDO_JS)
 
     def test_personagem_na_voz_reserva_vira_aviso(self):
         rot = {"cenas": [{"texto": "Oi.", "quem": "narrador"}, {"texto": "Olá.", "quem": "lia"},

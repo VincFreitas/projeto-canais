@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from . import config
+from .renderizador import _PROIBIDO_JS
 
 WEB = config.RAIZ / "web" / "bonecos"
 VERSAO = 1
@@ -663,14 +664,9 @@ def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str, mercad
 
 # ------------------------------------------------------------------------------------------------ página
 
-# O que nunca pode estar no JavaScript da página nem no efeito (o mesmo quadro tem de sair igual sempre)
-PROIBIDO_JS = [
-    (re.compile(r"\bMath\.random\s*\("), "Math.random (use uma semente: o mesmo quadro tem de sair igual)"),
-    (re.compile(r"\bDate\.now\s*\(|\bnew\s+Date\s*\(|\bperformance\.now\s*\("), "relógio (Date ou performance.now)"),
-    (re.compile(r"\b(requestAnimationFrame|setTimeout|setInterval)\s*\("), "animação fora da timeline"),
-    (re.compile(r"letterSpacing\s*:|[\"']letter-spacing[\"']\s*:"), "letterSpacing animado (o texto treme a cada quadro)"),
-    (re.compile(r"\.play\s*\(\s*\)|\brepeat\s*:\s*-1"), "timeline tocando sozinha ou repetição infinita"),
-]
+# O que nunca pode estar no JavaScript da página nem no efeito (o mesmo quadro tem de sair igual sempre): a mesma
+# lista do renderizador próprio
+PROIBIDO_JS = _PROIBIDO_JS
 PAGINA = "web/bonecos/bonecos.html"
 
 # O efeito (cenas/<slug>.3d.js, escrito pela leva) só desenha com o kit que a página entrega: nada de rede, nada de
@@ -1233,18 +1229,19 @@ def _aparencia(roteiro: dict, perfil_dados: dict | None = None) -> dict:
     return ap
 
 
-def narrar_falas(motor: str, velocidade: str, idioma: str, pasta_audio: Path):
-    """narrar(i, cena, voz): o narrador no motor de voz do canal; os personagens no "auto" (Azure com a chave, senão
-    edge), que tem as vozes do catálogo do elenco."""
+def narrar_falas(roteiro: dict, pasta_roteiro: Path, motor: str, velocidade: str, idioma: str, obra: Path):
+    """narrar(i, cena, voz): cada fala pela narracao.fala_da_cena (pronúncia do roteiro, trecho gravado pelo dono),
+    o narrador no motor de voz do canal e os personagens no "auto" (Azure com a chave, senão edge), que tem as vozes
+    do catálogo do elenco. O áudio fica em obra/audio."""
     from . import narracao
 
     def narrar(i, c, v):
         m = motor if (c.get("quem") or NARRADOR) == NARRADOR else "auto"
-        return narracao.narrar(c["texto"].strip(), m, v, velocidade, idioma, Path(pasta_audio) / f"{i:02d}")
+        return narracao.fala_da_cena(roteiro, c, i, Path(pasta_roteiro), m, v, velocidade, idioma, Path(obra))
     return narrar
 
 
-def preparar(roteiro: dict, perfil, pasta_audio: Path) -> tuple[dict | None, dict[str, str], object, dict]:
+def preparar(roteiro: dict, perfil, obra: Path, pasta_roteiro: Path) -> tuple[dict | None, dict[str, str], object, dict]:
     """O que a produção e o bonecos-testar usam igual: (elenco, vozes de quem fala, narrar, aparência)."""
     from . import config
     dp = perfil.dados
@@ -1252,8 +1249,8 @@ def preparar(roteiro: dict, perfil, pasta_audio: Path) -> tuple[dict | None, dic
         or config.MOTOR_VOZ
     elenco = elenco_do_video(roteiro, elenco_ler(perfil))
     vozes = vozes_do_video(roteiro, elenco, roteiro.get("voz") or dp.get("voz"), dp.get("mercado") or "pt-BR")
-    narrar = narrar_falas(motor, roteiro.get("velocidade") or dp.get("velocidade") or "+0%",
-                          roteiro.get("idioma", "pt"), pasta_audio)
+    narrar = narrar_falas(roteiro, pasta_roteiro, motor, roteiro.get("velocidade") or dp.get("velocidade") or "+0%",
+                          roteiro.get("idioma", "pt"), obra)
     return elenco, vozes, narrar, _aparencia(roteiro, dp)
 
 
@@ -1369,7 +1366,7 @@ def testar(caminho: Path, coreografia: Path | None = None) -> int:
     formato = roteiro.get("formato", "vertical")
     largura, altura = config.FORMATOS[formato]
     obra = config.OBRA / slug / formato
-    elenco, vozes, narrar, aparencia = preparar(roteiro, perfil, obra / "audio")
+    elenco, vozes, narrar, aparencia = preparar(roteiro, perfil, obra, caminho.resolve().parent)
     if not elenco:
         print("PROBLEMA: o canal não tem elenco (rode: elenco --criar) e o roteiro não traz um")
         return 1

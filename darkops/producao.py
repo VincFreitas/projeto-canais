@@ -268,7 +268,7 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     # cenas/<slug>.bonecos.json (ou a coreografia simples). Cada fala sai na voz de quem fala
     from . import bonecos
     if bonecos.usa(roteiro, slug) and not post:
-        elenco, vozes_video, narrar_boneco, aparencia_video = bonecos.preparar(roteiro, perfil, obra / "audio")
+        elenco, vozes_video, narrar_boneco, aparencia_video = bonecos.preparar(roteiro, perfil, obra, caminho.parent)
         cena, duracoes, efeitos = bonecos.produzir(roteiro, slug, obra, narrar_boneco, PAUSA_PADRAO, vozes_video,
                                                    elenco=elenco, aparencia=aparencia_video)
         return _mixar_e_fechar(cena, duracoes, efeitos, roteiro.get("legenda_cor", "#ffd84a"))
