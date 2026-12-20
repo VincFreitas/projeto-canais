@@ -269,3 +269,42 @@ def _cartao_existe(nome) -> bool:
     if not isinstance(nome, str) or not re.match(r"^[a-z0-9-]{1,40}$", nome):
         return False
     return (config.RAIZ / "web" / "ilustrador" / "pecas" / f"{nome}.svg").is_file()
+
+
+def _achar(palavras_cena: list[dict], palavra, ocorrencia: int = 1) -> float | None:
+    """Início (s, dentro da fala) da n-ésima vez que a palavra aparece. As palavras já são as do texto mostrado
+    (depois de casar a fala lida com a legenda), então "1970" acha "1970" mesmo que a voz leia por extenso."""
+    alvo = _norm(palavra) if palavra is not None else ""
+    if not alvo:
+        return None
+    vistas = 0
+    for p in palavras_cena or []:
+        if _norm(p.get("palavra", "")) == alvo:
+            vistas += 1
+            if vistas == ocorrencia:
+                return float(p.get("inicio", 0.0))
+    return None
+
+
+def instante(palavras: list[list[dict]], inicios: list[float], cena: int, palavra, ocorrencia: int = 1
+             ) -> tuple[float, bool]:
+    """(tempo no vídeo, achou) de uma palavra da fala `cena`. Não achou: o começo da fala."""
+    base = float(inicios[cena]) if 0 <= cena < len(inicios) else 0.0
+    t = _achar(palavras[cena] if 0 <= cena < len(palavras) else [], palavra, ocorrencia)
+    return (base + t, True) if t is not None else (base, False)
+
+
+def instantes(coreo: dict, palavras: list[list[dict]], inicios: list[float]) -> tuple[list[dict], list[str]]:
+    """Cada ação da coreografia com `t` (s no vídeo), `cena` (a fala) e `plano` (índice). A palavra ausente vai para
+    o começo da fala, com aviso. `ocorrencia` conta a partir de 1."""
+    acoes, avisos = [], []
+    for k, plano in enumerate(coreo.get("planos") or []):
+        for a in plano.get("acoes") or []:
+            cena = a.get("cena", plano.get("cena", 0))
+            t, achou = instante(palavras, inicios, cena, a.get("palavra"), a.get("ocorrencia", 1))
+            if not achou:
+                avisos.append(f"plano {k + 1}: a palavra {a.get('palavra')!r} não está na fala da cena {cena}; "
+                              f"a ação de {a.get('quem')} vai para o começo da fala")
+            acoes.append({**a, "cena": cena, "plano": k, "t": round(t, 4)})
+    acoes.sort(key=lambda a: a["t"])
+    return acoes, avisos

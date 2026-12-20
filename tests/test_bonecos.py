@@ -57,5 +57,32 @@ class Validar(unittest.TestCase):
         self.assertFalse(bonecos.usa({"motor_cena": "prancha"}, "x"))
 
 
+class Instantes(unittest.TestCase):
+    PAL = [[{"palavra": "Oi.", "inicio": 0.0, "fim": 0.3}],
+           [{"palavra": "A", "inicio": 0.0, "fim": 0.1}, {"palavra": "órbita", "inicio": 0.1, "fim": 0.6},
+            {"palavra": "órbita", "inicio": 0.9, "fim": 1.4}]]
+
+    def _c(self, **acao):
+        return {"versao": 1, "planos": [{"cena": 1, "cenario": "sala", "camera": {"tipo": "geral"},
+                "acoes": [{"quem": "lia", "gesto": "aponta", **acao}]}]}
+
+    def test_palavra_vira_tempo(self):
+        acoes, avisos = bonecos.instantes(self._c(palavra="órbita"), self.PAL, [0.0, 2.0])
+        self.assertAlmostEqual(acoes[0]["t"], 2.1); self.assertEqual(avisos, [])
+
+    def test_ocorrencia(self):
+        acoes, _ = bonecos.instantes(self._c(palavra="orbita", ocorrencia=2), self.PAL, [0.0, 2.0])
+        self.assertAlmostEqual(acoes[0]["t"], 2.9)
+
+    def test_ausente_vai_para_o_comeco_da_fala(self):
+        acoes, avisos = bonecos.instantes(self._c(palavra="lua"), self.PAL, [0.0, 2.0])
+        self.assertAlmostEqual(acoes[0]["t"], 2.0); self.assertEqual(len(avisos), 1)
+
+    def test_ancora_usa_texto_mostrado(self):
+        pal = [[], [{"palavra": "1970", "inicio": 0.2, "fim": 0.9}]]   # a voz leu "mil novecentos e setenta"
+        acoes, _ = bonecos.instantes(self._c(palavra="1970"), pal, [0.0, 1.0])
+        self.assertAlmostEqual(acoes[0]["t"], 1.2)
+
+
 if __name__ == "__main__":
     unittest.main()
