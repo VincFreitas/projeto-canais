@@ -57,3 +57,38 @@ def erros(d: dict) -> list[str]:
 def catalogo() -> dict:
     with bonecos.pagina(LARGURA, ALTURA) as (pg, _):
         return pg.evaluate("() => window.__bonecos.catalogo()")
+
+
+def falas_sinteticas(textos: list[str], dur: float) -> list[tuple[list[dict], float]]:
+    """(palavras dentro da fala, duração do trecho) de cada cena, com as palavras espalhadas por igual."""
+    falas = []
+    for texto in textos:
+        ws = texto.split()
+        passo = max(.2, (dur - .4) / max(1, len(ws)))
+        falas.append(([{"palavra": w, "inicio": round(.2 + i * passo, 3), "fim": round(.2 + i * passo + passo * .8, 3)}
+                       for i, w in enumerate(ws)], dur))
+    return falas
+
+
+def dados_reais(duracao: float = 2.0, cenas: int = 1) -> tuple[dict, float]:
+    """bonecos.dados de um roteiro curto do elenco de teste, com falas sintéticas e a coreografia simples."""
+    ids = [p["id"] for p in ELENCO["personagens"]]
+    textos = ["Olha só que coisa", "E agora vem a parte boa", "Ninguém esperava isso", "Pois é"][:cenas]
+    roteiro = {"titulo": "Teste do motor", "slug": "teste-motor",
+               "cenas": [{"texto": t, "quem": ids[i % 2]} for i, t in enumerate(textos)]}
+    coreo = bonecos.simples(roteiro, ELENCO)
+    falas = falas_sinteticas(textos, duracao / cenas)
+    return bonecos.dados(roteiro, coreo, ELENCO, falas, {"cor_marca": "#3f8fd2", "legenda_cor": "#ffd84a"})
+
+
+def ffprobe(video) -> dict:
+    """Largura, altura e duração de um vídeo, lidas pelo ffmpeg do projeto."""
+    import re
+    import subprocess
+
+    from darkops.render import FFMPEG
+    saida = subprocess.run([FFMPEG, "-hide_banner", "-i", str(video)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace").stderr
+    w, h = re.search(r"Video:.*?(\d{3,5})x(\d{3,5})", saida).groups()
+    hh, mm, ss = re.search(r"Duration: (\d+):(\d+):([\d.]+)", saida).groups()
+    return {"width": int(w), "height": int(h), "duracao": int(hh) * 3600 + int(mm) * 60 + float(ss)}

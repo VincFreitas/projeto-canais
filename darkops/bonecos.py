@@ -609,3 +609,222 @@ def pagina(largura: int = 1080, altura: int = 1920):
             yield pg, erros
         finally:
             navegador.close()
+
+
+# ------------------------------------------------------------------------------------------------ dados e render
+
+CORES_FALA = ("#ffd84a", "#7fe0ff", "#ff9ecb", "#a6f28a", "#ffb35c", "#c9a8ff", "#9fe8d0")
+TRECHO_S = 6.0   # o render sai em trechos deste tamanho; um trecho pronto não é refeito (retomada)
+JPEG_Q = 92
+
+
+def _capa(roteiro: dict, coreo: dict) -> str:
+    texto = coreo.get("capa") or roteiro.get("titulo") or ""
+    return re.sub(r"\s+", " ", re.sub(r"#\w+", "", str(texto))).strip()[:90]
+
+
+def dados(roteiro: dict, coreo: dict, elenco: dict | None, falas: list[tuple[list[dict], float]], aparencia: dict,
+          slug: str = "") -> tuple[dict, float]:
+    """Junta roteiro, coreografia (já validada), elenco e narração (palavras dentro da fala e duração do trecho de
+    cada cena, pausa incluída) nos dados da página. Devolve (dados, duração total). `slug` liga o efeito especial."""
+    import zlib
+    from . import ilustrador
+    from .render import FPS
+    inicios, t = [], 0.0
+    for _, dur in falas:
+        inicios.append(round(t, 4)); t += float(dur)
+    total = round(t, 4)
+    palavras = [list(p) for p, _ in falas]
+    pessoas = [p for p in list((elenco or {}).get("personagens") or []) + list(roteiro.get("convidados") or [])
+               if isinstance(p, dict) and isinstance(p.get("id"), str)]
+    personagens = {p["id"]: {"nome": p.get("nome", p["id"]), "aparencia": dict(p.get("aparencia") or {})} for p in pessoas}
+    cor_narrador = aparencia.get("legenda_cor") or "#ffffff"
+    paleta = [c for c in CORES_FALA if c.lower() != str(cor_narrador).lower()]
+    cores = {NARRADOR: cor_narrador, **{pid: paleta[i % len(paleta)] for i, pid in enumerate(personagens)}}
+    cenas = []
+    for i, c in enumerate((roteiro.get("cenas") or [])[:len(falas)]):
+        ini, dur = inicios[i], float(falas[i][1])
+        quem = c.get("quem") if c.get("quem") in personagens else NARRADOR
+        ps = [{"palavra": str(p.get("palavra", "")), "inicio": round(ini + float(p.get("inicio", 0)), 4),
+               "fim": round(ini + float(p.get("fim", 0)), 4)} for p in palavras[i]]
+        cenas.append({"ini": ini, "dur": round(dur, 4), "quem": quem, "texto": str(c.get("texto", "")), "palavras": ps})
+    acoes, avisos = instantes(coreo, palavras, inicios)
+    traco = aparencia.get("traco") or ilustrador.traco({k: aparencia[k] for k in ("cor_marca", "cor_fundo_marca")
+                                                        if k in aparencia})
+    planos = []
+    for k, pl in enumerate(coreo.get("planos") or []):
+        cena = pl.get("cena", 0) if _cena_valida(pl.get("cena"), len(inicios)) else 0
+        ini = 0.0 if k == 0 else inicios[cena]
+        if planos and ini < planos[-1]["ini"] + .5:   # dois planos na mesma fala: o segundo entra meio segundo depois
+            ini = planos[-1]["ini"] + .5
+        cam = dict(pl.get("camera") or {"tipo": "geral"})
+        objetos = []
+        for o in pl.get("objetos") or []:
+            o2 = dict(o)
+            if "cartao" in o and _cartao_existe(o["cartao"]):
+                o2["svg"] = cartao_svg(o["cartao"], traco)
+            objetos.append(o2)
+        chicote = bool(planos) and (cam.get("tipo") == "chicote" or planos[-1]["cenario"] != pl.get("cenario"))
+        planos.append({"cena": cena, "ini": round(min(ini, max(0.0, total - .1)), 4), "fim": total,
+                       "cenario": pl.get("cenario", "sala"), "camera": cam, "presentes": list(pl.get("presentes") or []),
+                       "objetos": objetos, "chicote": chicote})
+    for k in range(len(planos) - 1):
+        planos[k]["fim"] = planos[k + 1]["ini"]
+    ef = None
+    pedido = coreo.get("efeito")
+    if isinstance(pedido, dict) and slug:
+        arq = efeito(slug)
+        probs = conferir_efeito(arq)
+        if probs:
+            avisos += [f"efeito desligado: {p}" for p in probs]
+        else:
+            t_ef, _ = instante(palavras, inicios, pedido.get("cena", 0), pedido.get("palavra"), pedido.get("ocorrencia", 1))
+            k_ef = max([k for k, p in enumerate(planos) if p["ini"] <= t_ef] or [0])
+            ef = {"url": f"/cenas/{arq.name}", "plano": k_ef, "t": round(t_ef, 4)}
+    d = {"fps": FPS, "titulo": str(roteiro.get("titulo") or ""), "capa": _capa(roteiro, coreo),
+         "semente": zlib.crc32(f"{slug}|{roteiro.get('titulo', '')}".encode()) % 99991 + 1,
+         "aparencia": {k: aparencia[k] for k in ("cor_marca", "cor_fundo_marca", "legenda_cor", "legenda_fonte")
+                       if aparencia.get(k)},
+         "personagens": personagens, "cores": cores, "cenas": cenas, "planos": planos, "acoes": acoes,
+         "efeito": ef, "avisos": avisos}
+    return d, total
+
+
+def montar(pasta: Path, d: dict, total: float, largura: int = 1080, altura: int = 1920) -> Path:
+    """Grava pasta/dados.json (o que a página desenha) e devolve o caminho. Cada vídeo tem a sua pasta."""
+    import json
+    pasta = Path(pasta)
+    pasta.mkdir(parents=True, exist_ok=True)
+    saida = pasta / "dados.json"
+    saida.write_text(json.dumps({**d, "largura": largura, "altura": altura, "duracao": total}, ensure_ascii=False),
+                     encoding="utf-8")
+    return saida
+
+
+def _qualidade(nivel: str) -> dict:
+    from . import palco_web
+    escala, extra = palco_web.QUALIDADES[nivel]
+    return {"nivel": nivel, "escala": escala, "sombra": extra.get("sombra", 2048), "bloom": extra.get("bloom", True)}
+
+
+def _abrir_pagina(p, d: dict, largura: int, altura: int):
+    """(navegador, página, sessão DevTools) com os dados já iniciados."""
+    from . import palco_web
+    navegador = palco_web._abrir(p)
+    pg = navegador.new_page(viewport={"width": largura, "height": altura})
+    pg.route("**/*", lambda rota: rota.abort())
+    pg.route(f"{palco_web.ORIGEM}/**", _servir)
+    pg.goto(f"{palco_web.ORIGEM}/{PAGINA}")
+    pg.wait_for_function("window.__pronto === true", timeout=30000)
+    pg.evaluate("d => window.__bonecos.iniciar(d)", d)
+    erros = pg.evaluate("() => window.__bonecos.info.erros")
+    if erros:
+        print("  aviso da página dos bonecos: " + "; ".join(map(str, erros[:3])), flush=True)
+    return navegador, pg, pg.context.new_cdp_session(pg)
+
+
+def _foto(pg, cdp, t: float) -> bytes:
+    import base64
+    pg.evaluate("t => window.__bonecos.quadro(t)", t)
+    return base64.b64decode(cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": JPEG_Q})["data"])
+
+
+def _medir(d: dict, largura: int, altura: int) -> str:
+    """Nível de qualidade pelo tempo de 10 quadros na qualidade cheia (com placa de vídeo é sempre a cheia)."""
+    import os
+    import time
+
+    from playwright.sync_api import sync_playwright
+
+    from . import palco_web
+    fixo = os.getenv("DARKOPS_3D_QUALIDADE", "").strip().lower()
+    if fixo in palco_web.QUALIDADES:
+        return fixo
+    with sync_playwright() as p:
+        navegador, pg, cdp = _abrir_pagina(p, {**d, "qualidade": _qualidade("alta")}, largura, altura)
+        try:
+            if palco_web._motor == "gpu":
+                return "alta"
+            _foto(pg, cdp, 0.0)
+            ini = time.perf_counter()
+            for i in range(10):
+                _foto(pg, cdp, min(d["duracao"], .5 + i / 10))
+            return palco_web._nivel((time.perf_counter() - ini) * 100)
+        finally:
+            navegador.close()
+
+
+def _trecho(d: dict, inicio: int, fim: int, saida: Path, largura: int, altura: int) -> None:
+    """Quadros [inicio, fim) num MP4, do DevTools direto para o ffmpeg (mesmos parâmetros do render.cena)."""
+    import subprocess
+
+    from playwright.sync_api import sync_playwright
+
+    from .render import FFMPEG, FPS
+    tmp = saida.with_suffix(".parcial.mp4")
+    cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FPS),
+           "-i", "-", "-vf", f"scale={largura}:{altura},format=yuv420p", "-c:v", "libx264", "-preset", "veryfast",
+           "-crf", "16", "-r", str(FPS), "-pix_fmt", "yuv420p", "-color_range", "tv", "-movflags", "+faststart", str(tmp)]
+    with sync_playwright() as p:
+        navegador, pg, cdp = _abrir_pagina(p, d, largura, altura)
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for q in range(inicio, fim):
+                proc.stdin.write(_foto(pg, cdp, q / FPS))
+            proc.stdin.close()
+            erro = proc.stderr.read().decode("utf-8", "replace")
+            if proc.wait() != 0:
+                raise RuntimeError(f"ffmpeg falhou no {saida.name}: {erro[-600:]}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            navegador.close()
+    tmp.replace(saida)
+
+
+def renderizar(pasta: Path, mudo: Path, total: float, largura: int = 1080, altura: int = 1920) -> None:
+    """Renderiza pasta/dados.json em trechos (trecho-NNN.mp4) e emenda sem recodificar em `mudo`. Trecho que já
+    existe com a duração certa não é refeito. Até 2 Chromiums ao mesmo tempo com placa de vídeo, 1 sem."""
+    import json
+    import math
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import palco_web
+    from .render import FFMPEG, FPS, duracao
+    pasta, mudo = Path(pasta).resolve(), Path(mudo).resolve()
+    d = json.loads((pasta / "dados.json").read_text(encoding="utf-8"))
+    d.update(largura=largura, altura=altura, duracao=total)
+    if not palco_web._motor:   # escolhe quem desenha (placa, WARP ou SwiftShader) antes de dividir o trabalho
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            palco_web._abrir(p).close()
+    d["qualidade"] = _qualidade(_medir(d, largura, altura))
+    quadros = max(1, round(total * FPS))
+    por_trecho = max(1, round(TRECHO_S * FPS))
+    trechos = []
+    for k in range(math.ceil(quadros / por_trecho)):
+        ini, fim = k * por_trecho, min(quadros, (k + 1) * por_trecho)
+        arq = pasta / f"trecho-{k:03d}.mp4"
+        pronto = False
+        if arq.exists():
+            try:
+                pronto = abs(duracao(arq) - (fim - ini) / FPS) < .5 / FPS + .02
+            except RuntimeError:
+                pronto = False
+        trechos.append((ini, fim, arq, pronto))
+    faltam = [(ini, fim, arq) for ini, fim, arq, pronto in trechos if not pronto]
+    if faltam:
+        print(f"  bonecos: {len(faltam)} de {len(trechos)} trechos, desenho {palco_web._motor}, "
+              f"qualidade {d['qualidade']['nivel']}", flush=True)
+        maos = 2 if palco_web._motor == "gpu" else 1
+        with ThreadPoolExecutor(max_workers=maos) as ex:
+            for f in [ex.submit(_trecho, d, ini, fim, arq, largura, altura) for ini, fim, arq in faltam]:
+                f.result()
+    lista = pasta / "trechos.txt"
+    lista.write_text("".join(f"file '{arq.name}'\n" for _, _, arq, _ in trechos), encoding="utf-8")  # relativo à lista
+    proc = subprocess.run([FFMPEG, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                           "-i", str(lista), "-c", "copy", "-movflags", "+faststart", str(mudo)],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg falhou ao emendar os trechos: {proc.stderr[-600:]}")

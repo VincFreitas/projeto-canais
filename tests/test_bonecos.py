@@ -230,5 +230,70 @@ class Pagina(unittest.TestCase):
                 self.assertIsNone(rx.search(texto), f"{arq.relative_to(RAIZ)}: {msg}")
 
 
+class Dados(unittest.TestCase):
+    def test_dados_junta_cenas_acoes_e_elenco(self):
+        d, total = bonecos_teste.dados_reais(4.0, cenas=2)
+        self.assertAlmostEqual(total, 4.0, places=3)
+        self.assertEqual([c["ini"] for c in d["cenas"]], [0.0, 2.0])
+        self.assertGreater(d["cenas"][1]["palavras"][0]["inicio"], 2.0)      # palavras no tempo do vídeo
+        self.assertEqual(set(d["personagens"]), {p["id"] for p in bonecos_teste.ELENCO["personagens"]})
+        self.assertEqual(d["planos"][0]["ini"], 0.0)
+        self.assertEqual(d["planos"][-1]["fim"], total)
+        self.assertTrue(all("t" in a and "plano" in a for a in d["acoes"]))
+        self.assertIn("narrador", d["cores"])
+
+    def test_pastas_separadas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a" / "bonecos", Path(tmp) / "b" / "bonecos"
+            d1, t1 = bonecos_teste.dados_reais(2.0)
+            d2, t2 = bonecos_teste.dados_reais(3.0)
+            bonecos.montar(a, d1, t1); bonecos.montar(b, d2, t2)
+            self.assertEqual(sorted(x.name for x in a.iterdir()), ["dados.json"])
+            self.assertEqual(sorted(x.name for x in b.iterdir()), ["dados.json"])
+            self.assertEqual(json.loads((a / "dados.json").read_text(encoding="utf-8"))["duracao"], t1)
+            self.assertEqual(json.loads((b / "dados.json").read_text(encoding="utf-8"))["duracao"], t2)
+
+
+@unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
+class Render(unittest.TestCase):
+    """Render de verdade, pelo SwiftShader na qualidade mínima (o mais lento e o que toda máquina tem)."""
+
+    def setUp(self):
+        from darkops import palco_web
+        self._motor_antes = palco_web._motor
+        palco_web._motor = "swiftshader"
+        self._env = mock.patch.dict("os.environ", {"DARKOPS_3D_MOTOR": "swiftshader", "DARKOPS_3D_QUALIDADE": "minima"})
+        self._env.start()
+
+    def tearDown(self):
+        from darkops import palco_web
+        self._env.stop()
+        palco_web._motor = self._motor_antes
+
+    def test_render_curto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d, total = bonecos_teste.dados_reais(2.0)       # usa bonecos.dados com falas sintéticas
+            pasta = Path(tmp); bonecos.montar(pasta, d, total)
+            mudo = pasta / "mudo.mp4"; bonecos.renderizar(pasta, mudo, total)
+            info = bonecos_teste.ffprobe(mudo)
+            self.assertEqual((info["width"], info["height"]), (1080, 1920))
+            self.assertAlmostEqual(info["duracao"], 2.0, delta=0.05)
+
+    def test_retoma_trecho(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bonecos, "TRECHO_S", 2.0):
+            d, total = bonecos_teste.dados_reais(4.0, cenas=2)
+            pasta = Path(tmp); bonecos.montar(pasta, d, total)
+            mudo = pasta / "mudo.mp4"; bonecos.renderizar(pasta, mudo, total)
+            trechos = sorted(pasta.glob("trecho-*.mp4"))
+            self.assertEqual(len(trechos), 2)
+            antes = {t.name: t.stat().st_mtime_ns for t in trechos}
+            trechos[-1].unlink()
+            bonecos.renderizar(pasta, mudo, total)
+            depois = {t.name: t.stat().st_mtime_ns for t in sorted(pasta.glob("trecho-*.mp4"))}
+            self.assertEqual(depois[trechos[0].name], antes[trechos[0].name])
+            self.assertIn(trechos[-1].name, depois)
+            self.assertAlmostEqual(bonecos_teste.ffprobe(mudo)["duracao"], 4.0, delta=0.05)
+
+
 if __name__ == "__main__":
     unittest.main()
