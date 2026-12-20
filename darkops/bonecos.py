@@ -526,6 +526,53 @@ PROIBIDO_JS = [
 ]
 PAGINA = "web/bonecos/bonecos.html"
 
+# O efeito (cenas/<slug>.3d.js, escrito pela leva) só desenha com o kit que a página entrega: nada de rede, nada de
+# carregar outro código, nada de mexer na página
+PROIBIDO_EFEITO = PROIBIDO_JS + [
+    (re.compile(r"\bfetch\s*\("), "rede (fetch)"),
+    (re.compile(r"\bXMLHttpRequest\b"), "rede (XMLHttpRequest)"),
+    (re.compile(r"\bWebSocket\b|\bEventSource\b|\bsendBeacon\b"), "rede (WebSocket, EventSource ou sendBeacon)"),
+    (re.compile(r"\bimport\s*\(|^\s*import\s|^\s*export\s+\*\s+from|\bfrom\s+[\"']", re.M),
+     "import (o efeito só usa o kit que recebe)"),
+    (re.compile(r"\beval\s*\(|\bFunction\s*\(|\bWorker\s*\("), "código montado na hora (eval, Function ou Worker)"),
+    (re.compile(r"\bnew\s+Image\b|\.src\s*=|\bsrcdoc\b|createElement\s*\(\s*[\"'](?:script|iframe|img|link|object|embed)"),
+     "carregar arquivo ou página (use o kit)"),
+    (re.compile(r"\b(?:localStorage|sessionStorage|indexedDB|document\.cookie|document\.write|location\s*[.=])"),
+     "mexer na página ou guardar dados"),
+]
+EFEITO_MAX = 100_000
+
+
+def conferir_efeito(caminho: Path) -> list[str]:
+    """Problemas do efeito especial: código proibido ou sem `export function efeito`. Vazio = pode carregar."""
+    caminho = Path(caminho)
+    if not caminho.is_file():
+        return [f"{caminho.name}: o arquivo não existe"]
+    texto = caminho.read_text(encoding="utf-8", errors="replace")
+    if len(texto) > EFEITO_MAX:
+        return [f"{caminho.name}: maior que {EFEITO_MAX // 1000} KB"]
+    probs = [f"{caminho.name}: {msg}" for rx, msg in PROIBIDO_EFEITO if rx.search(texto)]
+    if not re.search(r"\bexport\s+function\s+efeito\s*\(", texto):
+        probs.append(f"{caminho.name}: falta export function efeito(kit, cena)")
+    return probs
+
+
+_ENTREGA = re.compile(r"^(?:web/(?:bonecos|ilustrador|node_modules/(?:three|gsap))/[\w./-]+|cenas/[a-z0-9-]+\.3d\.js)$")
+
+
+def _entrega(caminho: str) -> bool:
+    """A página dos bonecos só recebe o motor (web/bonecos), as peças do ilustrador, o three.js, a GSAP e o efeito
+    do vídeo: nunca .env, credenciais, dados ou perfis, mesmo que um efeito peça."""
+    return bool(_ENTREGA.match(caminho)) and ".." not in caminho.split("/")
+
+
+def _servir(rota):
+    from . import palco_web
+    caminho = rota.request.url[len(palco_web.ORIGEM) + 1:].split("?")[0]
+    if not _entrega(caminho):
+        return rota.fulfill(status=404, body="")
+    return palco_web._servir(rota)
+
 
 def pronto() -> bool:
     """A página precisa do Chromium do projeto (o mesmo do palco 3D) e do three.js e da GSAP em web/node_modules."""
@@ -554,7 +601,7 @@ def pagina(largura: int = 1080, altura: int = 1920):
         try:
             pg = navegador.new_page(viewport={"width": largura, "height": altura})
             pg.route("**/*", lambda rota: rota.abort())          # o resto da internet: nada
-            pg.route(f"{palco_web.ORIGEM}/**", palco_web._servir)  # registrada depois, vale primeiro
+            pg.route(f"{palco_web.ORIGEM}/**", _servir)            # registrada depois, vale primeiro
             erros: list[str] = []
             pg.on("pageerror", lambda e: erros.append(str(e)))
             pg.goto(f"{palco_web.ORIGEM}/{PAGINA}")

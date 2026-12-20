@@ -15,6 +15,7 @@ import * as util from "./util.js";
 import { semente, hash, clamp, lerp, suave, janela, letras } from "./util.js";
 import { LARG, ALT, CHAO, PADRAO, criarBoneco } from "./boneco.js";
 import { CENARIOS } from "./cenarios/index.js";
+import { kit as kitCenario } from "./cenarios/comum.js";
 import { GESTOS, EXPRESSOES, PIADAS, expressao } from "./gestos.js";
 import { CAMERAS } from "./cameras.js";
 import { PECAS, cartao } from "./pecas.js";
@@ -29,7 +30,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 let D, W, H, DUR, FPS, FOV, TAN, renderer, scene, camera, composer, acum, brilho, pmrem, tl;
 const CEN = {}, PESS = [], POR_ID = {}, BOCA = {}, TRECHOS = {}, ENFASE = {}, PISCA = {}, OLHAR = {};
-let PLANOS = [], GRUPOS = [], BORRA = [];
+let PLANOS = [], GRUPOS = [], BORRA = [], EFEITO = null, CTX = null;
 const C = { x: 0, y: 1, z: 0, ld: Math.log(5), ang: 0, el: 0, yaw: 0, roll: 0 };   // câmera na timeline
 
 // ------------------------------------------------------------------------------------------------ boca e olhos
@@ -206,6 +207,7 @@ function montarPlanos(T) {
     pl.alvos = { ...lugares, ...posicionarObjetos(pl, centro, caixaGrupo) };
     // objetos entram no plano geral, mas sem afastar demais a câmera de quem está em cena
     caixaGrupo.x0 = Math.max(caixaGrupo.x0, soPessoas.x0 - .7); caixaGrupo.x1 = Math.min(caixaGrupo.x1, soPessoas.x1 + .7);
+    pl.caixa = { ...caixaGrupo };
     const cam = pl.camera || { tipo: "geral" };
     const obj = (pl.objs || {})[cam.alvo];
     const alvo = lugares[cam.alvo] ? cam.alvo : lugares[cena && cena.quem] ? cena.quem : presentes[0];
@@ -272,6 +274,26 @@ async function montarObjetos() {
       pl.objetosLista.push(item); pl.objs[o.id] = item;
     }
   }
+}
+
+// efeito especial do vídeo (cenas/<slug>.3d.js): só desse endereço, com o kit; se quebrar, sai do vídeo e vira erro
+async function montarEfeito() {
+  const ef = D.efeito;
+  if (!ef || !ef.url) return;
+  if (!/^\/cenas\/[a-z0-9-]+\.3d\.js$/.test(ef.url)) { info.erros.push(`efeito fora de cenas/: ${ef.url}`); return; }
+  const k = Math.min(Math.max(0, ef.plano | 0), PLANOS.length - 1), pl = PLANOS[k], cen = CEN[pl.cenario];
+  try {
+    const mod = await import(ef.url);
+    if (typeof mod.efeito !== "function") throw new Error("falta export function efeito(kit, cena)");
+    const grupo = new THREE.Group(); grupo.visible = false; scene.add(grupo);
+    const kit = { ...kitCenario(CTX), THREE, util, semente, hash, clamp, lerp, suave, janela, tom: util.tom,
+                  inicio: Number(ef.t) || pl.ini, plano: { ini: pl.ini, fim: pl.fim }, aparencia: D.aparencia || {},
+                  palco: { centro: cen.palco.centro.clone(), direita: pl.caixa.x1, esquerda: pl.caixa.x0,
+                           meio: (pl.caixa.x0 + pl.caixa.x1) / 2, topo: pl.caixa.y1, z: pl.caixa.z },
+                  largura: W, altura: H };
+    const r = mod.efeito(kit, grupo);
+    EFEITO = { grupo, plano: k, atualizar: r && typeof r.atualizar === "function" ? r.atualizar : () => {} };
+  } catch (e) { info.erros.push(`efeito: ${e.message || e}`); EFEITO = null; }
 }
 
 // ações presas às palavras (já com t calculado no Python)
@@ -403,6 +425,13 @@ function montar(t) {
   const k = planoEm(t), pl = PLANOS[k], cen = CEN[pl.cenario];
   for (const nome in CEN) CEN[nome].grupo.visible = nome === pl.cenario;
   PLANOS.forEach((p, i) => { if (p.objetosG) p.objetosG.visible = i === k; });
+  if (EFEITO) {
+    EFEITO.grupo.visible = EFEITO.plano === k;
+    if (EFEITO.grupo.visible) {
+      try { EFEITO.atualizar(t); }
+      catch (e) { info.erros.push(`efeito: ${e.message || e}`); EFEITO.grupo.visible = false; EFEITO = null; }
+    }
+  }
   renderer.toneMappingExposure = cen.luz.exposicao;
   scene.environment = cen.ambiente; scene.environmentIntensity = cen.luz.ambiente;
   scene.background = corFundo.set(cen.luz.fundo);
@@ -503,6 +532,7 @@ async function iniciar(dados) {
   pmrem = new THREE.PMREMGenerator(renderer);
   const ap = D.aparencia || {};
   const ctx = { THREE, util, ap, sombra: q.sombra || 2048, ambiente };
+  CTX = ctx;
   PLANOS = (D.planos || []).map(p => ({ ...p }));
   for (const p of PLANOS) if (!CENARIOS[p.cenario]) { info.erros.push(`cenário desconhecido: ${p.cenario}`); p.cenario = "sala"; }
   if (!PLANOS.length) PLANOS = [{ cena: 0, ini: 0, fim: DUR, cenario: "sala", camera: { tipo: "geral" } }];
@@ -537,6 +567,7 @@ async function iniciar(dados) {
   await montarObjetos();
   montarPlanos(T);
   montarAcoes(T);
+  await montarEfeito();
   tl.set({}, {}, DUR);
   for (let s = 0; s <= DUR; s += 1 / 60) tl.seek(s, false);
   tl.seek(DUR, false); tl.seek(0, false);

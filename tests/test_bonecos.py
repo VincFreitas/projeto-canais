@@ -154,6 +154,25 @@ class Cartao(unittest.TestCase):
         self.assertNotIn("<script", svg)
 
 
+class Efeito(unittest.TestCase):
+    def test_efeito_proibido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for ruim in ["Math.random()", "Date.now()", "fetch('x')", "new WebSocket('x')", "import('http://x')",
+                         "setTimeout(f, 1)"]:
+                f = Path(tmp) / "e.3d.js"; f.write_text(f"export function efeito(k,c){{ {ruim}; return {{atualizar(){{}}}} }}")
+                self.assertTrue(bonecos.conferir_efeito(f), ruim)
+            f = Path(tmp) / "sem.3d.js"; f.write_text("export function outro(){ return {}; }")
+            self.assertTrue(bonecos.conferir_efeito(f))
+        self.assertEqual(bonecos.conferir_efeito(DADOS / "exemplo-bonecos.3d.js"), [])
+
+    def test_pagina_so_entrega_web_e_efeitos(self):
+        self.assertTrue(bonecos._entrega("web/bonecos/bonecos.js"))
+        self.assertTrue(bonecos._entrega("cenas/meu-video.3d.js"))
+        for ruim in [".env", "credenciais/token.json", "dados/cofre.chave", "cenas/x.py", "cenas/../.env",
+                     "perfis/a/perfil.json"]:
+            self.assertFalse(bonecos._entrega(ruim), ruim)
+
+
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
 class Pagina(unittest.TestCase):
     """A página dos bonecos no Chromium, desenhada pelo SwiftShader (igual em qualquer máquina)."""
@@ -182,6 +201,26 @@ class Pagina(unittest.TestCase):
     def test_cada_cenario_abre(self):
         for c in bonecos.CENARIOS:
             self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(1.0, cenario=c)), [], c)
+
+    def _com_efeito(self, codigo: str) -> list[str]:
+        """Erros da página com um efeito em cenas/ (arquivo de teste apagado no fim)."""
+        import os
+        slug = f"teste-efeito-{os.getpid()}"
+        arq = RAIZ / "cenas" / f"{slug}.3d.js"
+        arq.write_text(codigo, encoding="utf-8")
+        try:
+            d = bonecos_teste.dados_minimos(2.0)
+            d["efeito"] = {"url": f"/cenas/{slug}.3d.js", "plano": 0, "t": .4}
+            return bonecos_teste.erros(d)
+        finally:
+            arq.unlink(missing_ok=True)
+
+    def test_efeito_exemplo_carrega_sem_erro(self):
+        self.assertEqual(self._com_efeito((DADOS / "exemplo-bonecos.3d.js").read_text(encoding="utf-8")), [])
+
+    def test_efeito_que_quebra_desliga_e_o_video_segue(self):
+        erros = self._com_efeito("export function efeito(k, c) { return { atualizar(t) { if (t > .5) throw new Error('quebrei'); } }; }")
+        self.assertTrue(any("quebrei" in e for e in erros), erros)
 
     def test_sem_erro_de_js_e_sem_proibido(self):
         self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])
