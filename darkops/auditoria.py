@@ -175,6 +175,32 @@ def auditar(roteiro: dict, perfil_dados: dict | None = None) -> list[dict]:
             problemas.append({"parte": "pronuncia", "nivel": "aviso",
                               "texto": f"pronúncia sem uso ({dono}): {', '.join(perdidas[:5])} não aparece igual na "
                                        "fala (confira maiúsculas e o trecho inteiro)"})
+    if (perfil_dados or {}).get("motor_cena") == "bonecos":
+        problemas += _quem(roteiro, (perfil_dados or {}).get("_elenco"))
+    return problemas
+
+
+def _quem(roteiro: dict, elenco: dict | None) -> list[dict]:
+    """Canal de bonecos: o narrador abre e fecha, e quem fala no meio é do elenco (do canal ou do roteiro) ou convidado."""
+    from .bonecos import NARRADOR, _ids_personagens
+    cenas = [c for c in roteiro.get("cenas") or [] if _fala(c)]
+    if not cenas:
+        return []
+    problemas = []
+    quem = [c.get("quem") or NARRADOR for c in cenas]
+    if quem[0] != NARRADOR or quem[-1] != NARRADOR:
+        problemas.append({"parte": "dialogo", "nivel": "erro",
+                          "texto": "no canal de bonecos o narrador abre e fecha: ponha \"quem\": \"narrador\" na primeira "
+                                   "e na última cena"})
+    pessoas = _ids_personagens(roteiro, elenco)
+    fora = sorted({q for q in quem if q != NARRADOR and q not in pessoas})
+    if fora:
+        problemas.append({"parte": "dialogo", "nivel": "erro",
+                          "texto": f"quem fala não está no elenco nem nos convidados: {', '.join(fora)} "
+                                   f"(elenco: {', '.join(sorted(pessoas)) or 'nenhum'})"})
+    if sum(1 for c in cenas if not c.get("quem")):
+        problemas.append({"parte": "dialogo", "nivel": "aviso",
+                          "texto": "cena sem \"quem\" vai na voz do narrador; no diálogo, diga quem fala em cada cena"})
     return problemas
 
 
@@ -214,7 +240,13 @@ def _dados_do_perfil(caminho: Path) -> dict | None:
 def relatorio(caminho: Path) -> tuple[bool, str]:
     """(passou, texto para mostrar). Passa quando não há nenhum "erro"."""
     roteiro = json.loads(caminho.read_text(encoding="utf-8"))
-    problemas = auditar(roteiro, _dados_do_perfil(caminho))
+    dados = _dados_do_perfil(caminho)
+    if dados and dados.get("motor_cena") == "bonecos":   # o elenco do canal, para conferir quem fala
+        from types import SimpleNamespace
+
+        from .bonecos import elenco_ler
+        dados = {**dados, "_elenco": elenco_ler(SimpleNamespace(pasta=caminho.resolve().parent.parent))}
+    problemas = auditar(roteiro, dados)
     if not problemas:
         return True, f"{caminho.name}: gancho, estrutura e CTA ok"
     linhas = [f"{caminho.name}:"] + [f"  {p['nivel'].upper():5} {p['parte']}: {p['texto']}" for p in problemas]

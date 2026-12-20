@@ -157,7 +157,7 @@ Na raiz do projeto: `.\dark.ps1 <comando>` no Windows, `./dark.sh <comando>` no 
 
 Todos os comandos e opções: [docs/cli.md](docs/cli.md). Para mexer no código: [arquitetura](docs/arquitetura.md) (módulos e o caminho da leva até a postagem, no PC e na nuvem) e [guia de desenvolvimento](docs/desenvolvimento.md) (como rodar, testar e onde mexer em cada coisa).
 
-Skills do Claude Code (em `.claude/skills/`; outro agente lê o `SKILL.md` e segue): `/configurar`, `/conectar-contas`, `/pesquisar-nicho`, `/escrever-roteiro`, `/desenhar-prancha`, `/produzir-video`, `/titulo-thumb`, `/serie`, `/ajustar-canal`, `/estudar-referencia`, `/planejar-semana`, `/responder-comentarios`, `/revisar-desempenho`, `/identidade-visual`, `/verificar-app`, `/atualizar-app` e `/buscar-ferramentas`.
+Skills do Claude Code (em `.claude/skills/`; outro agente lê o `SKILL.md` e segue): `/configurar`, `/conectar-contas`, `/pesquisar-nicho`, `/escrever-roteiro`, `/desenhar-prancha`, `/coreografar-bonecos`, `/produzir-video`, `/titulo-thumb`, `/serie`, `/ajustar-canal`, `/estudar-referencia`, `/planejar-semana`, `/responder-comentarios`, `/revisar-desempenho`, `/identidade-visual`, `/verificar-app`, `/atualizar-app` e `/buscar-ferramentas`.
 
 ## Conectores e custo
 

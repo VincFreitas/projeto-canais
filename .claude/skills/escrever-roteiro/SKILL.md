@@ -89,6 +89,14 @@ Quando o nicho é "o que acontece se" ou o perfil tem `"formato_conteudo": "e-se
 - Antes da chamada final, a parte que não é a última diz o que a próxima vai mostrar (sem prometer dia nem hora e sem pedir para seguir ou se inscrever); a última fecha a série com a resposta prometida.
 - Termine o `titulo` e os títulos de `metadados` com `(parte K/N)`, antes do `#shorts`. O campo `serie` é gravado pelo código.
 
+## 3h. Canal de bonecos (`"motor_cena": "bonecos"`)
+- O vídeo é um desenho animado com o elenco fixo do canal (`perfis/<perfil>/elenco.json`: id, nome, papel e voz de cada um). O roteiro é um diálogo: em cada cena, `"quem"` diz quem fala.
+- `"quem": "narrador"` na primeira e na última cena: a voz do canal abre (o gancho) e fecha (a chamada final), fora da tela. No meio, de 1 a 3 personagens do elenco, pelo id; cada um fala no seu papel (quem explica, quem pergunta, quem duvida).
+- Falas curtas que se respondem: pergunta, resposta, reação ("Fácil?", "Opa!"). Uma fala por cena; uma reação de uma palavra é uma cena própria. O fato checado continua o centro: a piada vem da reação, nunca de trocar o fato.
+- No máximo 1 convidado por vídeo, em `"convidados"` (mesmos campos de um personagem do elenco: id, nome, papel, genero, voz do catálogo e aparencia).
+- Não escreva `palco` 3D nem `ilustracao`: a coreografia (cenário, câmera, gestos) é escrita depois, pela skill `/coreografar-bonecos`, numa chamada própria.
+- A auditoria (`roteiro-auditar`) trava roteiro sem o narrador na ponta ou com `quem` fora do elenco.
+
 ## 4. Verticais derivados (2 ou 3)
 - Arquivos `roteiros/<slug>-v1.json`, `-v2.json`... com `"formato": "vertical"`, 30 a 60 s (80 a 150 palavras), `velocidade` `+10%`.
 - Cada um é um recorte com gancho próprio na 1ª frase (o curiosity gap mais forte do tema), não um resumo do longo.

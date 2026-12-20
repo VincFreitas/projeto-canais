@@ -106,6 +106,26 @@ na palavra em que são ditas. A animação fica em `cenas/<slug>.prancha.json` (
 - Teste com `python -m darkops prancha-testar <roteiro.json>`: avisos, problemas de enquadramento e a folha de contato.
 - No roteiro, cada cena pode trazer `intencao_visual`; não escreva `palco` 3D nem `ilustracao` por IA nesse modo.
 
+## Bonecos (`motor_cena: bonecos`)
+
+O vídeo inteiro vira um desenho animado: personagens 2D articulados (o elenco fixo do canal, de 4 a 6, cada um com a
+sua voz) dentro de cenários 3D, com câmera de chicote entre os cenários. O roteiro é um diálogo: cada cena traz `quem`
+(`narrador` na primeira e na última; no meio, o id de um personagem do elenco). Um roteiro avulso pode trazer o próprio
+`"elenco"` (`{"personagens": [...]}`), que vale no lugar do do canal (o `roteiros/exemplo-bonecos.json` faz assim).
+
+```json
+{"motor_cena": "bonecos",
+ "cenas": [{"texto": "Se o espaço fica lá em cima, por que todo foguete faz uma curva?", "quem": "narrador"},
+           {"texto": "Porque subir é a parte fácil.", "quem": "eng"},
+           {"texto": "Fácil?", "quem": "est"}],
+ "convidados": []}
+```
+
+A coreografia fica em `cenas/<slug>.bonecos.json` (fora do Git), escrita pela skill `/coreografar-bonecos`, que tem
+o formato completo e o catálogo (cenários, câmeras, gestos, expressões, piadas, peças 3D e cartões). Sem ela, ou com
+ela inválida, a produção usa a coreografia simples (um plano por quem fala). Um efeito especial opcional fica em
+`cenas/<slug>.3d.js`. Teste com `python -m darkops bonecos-testar <roteiro.json> [--coreografia <arquivo>]`.
+
 ## Movimento e animações
 
 - `"tipo_visual": "video"` no roteiro: cada cena busca um **clipe de vídeo real** (o Pixabay filtra mídia gerada por IA, desenho e 3D, e exige o assunto nas 3 primeiras tags). Sem clipe bom, usa foto com zoom lento.

@@ -266,6 +266,12 @@ def explicativo(dados: dict) -> bool:
         p in nicho for p in ("como funciona", "how it works", "explicativ"))
 
 
+def _bonecos_pedido(perfil) -> str:
+    """Trecho do pedido de roteiro do canal de bonecos: diálogo com quem em cada cena, do elenco do canal."""
+    from . import bonecos
+    return bonecos.instrucao_roteiro(bonecos.elenco_ler(perfil))
+
+
 def _formato_e_tamanho(dados: dict) -> str:
     """Tamanho da fala pela duração pedida e, fora do "como funciona", o formato de curiosidade.
     Sem isso o Enigma (mistérios, 60 s) escreveu no explicativo da Pulga e saiu com 90 a 113 s (2026-11-15)."""
@@ -357,6 +363,7 @@ def _escrever_roteiro(perfil, tema: str = "", formato: str = "", parte: dict | N
         + ("Canal na Prancha de Campo: não escreva palco 3D nem ilustracao por IA; em cada cena preencha "
            "\"intencao_visual\" (o que o espectador vê quando a frase termina), porque a animação é escrita depois. "
            if d.get("motor_cena") == "prancha" else "")
+        + (_bonecos_pedido(perfil) if d.get("motor_cena") == "bonecos" else "")
         + f"Salve o roteiro em perfis/{perfil.id}/fila/NNN-slug.json (NNN = próximo número da fila), "
         "com \"aprovado\": false, e \"notas_roteiro\" preenchido. No formato explicativo e no de notícia, escreva também o palco 3D "
         "cenas/<slug>.3d.js (o único formato de palco que esta tarefa pode gravar), com os movimentos de "
@@ -538,6 +545,16 @@ def criar(perfil, quantidade: int, tema: str = "", formato: str = "", serie_tota
                     except LimiteClaude as limite:
                         volta = _adiar(perfil, quantidade - n + 1, tema, limite=limite, serie=grupo)
                         print(f"o Claude bateu no limite do plano na prancha; a leva continua sozinha às "
+                              f"{time.strftime('%H:%M', time.localtime(volta))}", flush=True)
+                        break
+                elif perfil.dados.get("motor_cena") == "bonecos":  # a coreografia do vídeo, numa chamada própria
+                    from . import bonecos
+                    print("  coreografando os bonecos", flush=True)
+                    try:
+                        bonecos.escrever(perfil, roteiro)
+                    except LimiteClaude as limite:
+                        volta = _adiar(perfil, quantidade - n + 1, tema, limite=limite, serie=grupo)
+                        print(f"o Claude bateu no limite do plano na coreografia; a leva continua sozinha às "
                               f"{time.strftime('%H:%M', time.localtime(volta))}", flush=True)
                         break
                 from .descricao import gerar as gerar_textos

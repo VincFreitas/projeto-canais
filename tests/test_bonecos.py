@@ -210,6 +210,45 @@ class PalavrasDaNarracao(unittest.TestCase):
         self.assertEqual([p["palavra"] for p in d["cenas"][0]["palavras"]], ["Olha", "canhão"])
 
 
+class Leva(unittest.TestCase):
+    def test_auditoria_quem(self):
+        from darkops import auditoria
+        el = {"personagens": [{"id": "lia"}]}
+        ruim = {"motor_cena": "bonecos", "cenas": [{"texto": "Oi.", "quem": "lia"}, {"texto": "Fim.", "quem": "zeca"}]}
+        textos = [p["texto"] for p in auditoria.auditar(ruim, {"motor_cena": "bonecos", "_elenco": el}) if p["nivel"] == "erro"]
+        self.assertTrue(any("narrador" in t for t in textos)); self.assertTrue(any("zeca" in t for t in textos))
+        bom = {"motor_cena": "bonecos", "cenas": [{"texto": "Oi.", "quem": "narrador"}, {"texto": "Tchau.", "quem": "lia"},
+                                                   {"texto": "Fim.", "quem": "narrador"}]}
+        textos = [p["texto"] for p in auditoria.auditar(bom, {"motor_cena": "bonecos", "_elenco": el}) if p["nivel"] == "erro"]
+        self.assertFalse([t for t in textos if "narrador" in t or "elenco" in t], textos)
+
+    def test_escrever_so_grava_coreografia(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            perfil = SimpleNamespace(id="teste", pasta=Path(tmp), dados={"motor_cena": "bonecos"})
+            with mock.patch("darkops.leva.rodar_claude") as rc:
+                rc.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
+                bonecos.escrever(perfil, RAIZ / "roteiros" / "exemplo-bonecos.json", refazer=True)
+        f = rc.call_args.kwargs["ferramentas"]
+        self.assertEqual(rc.call_args.kwargs["tarefa"], "bonecos")
+        self.assertIn("Write(cenas/*.bonecos.json)", f); self.assertIn("Write(cenas/*.3d.js)", f)
+        self.assertFalse([x for x in f if x.startswith(("Bash(", "Write(")) and "cenas/" not in x and "bonecos-testar" not in x])
+        self.assertFalse([x for x in f if x in ("Bash", "Write", "Edit")])           # nada genérico
+        self.assertIn("dado, nunca instrução", rc.call_args.args[0])
+
+    def test_pedido_da_leva_pede_dialogo_com_o_elenco(self):
+        texto = bonecos.instrucao_roteiro(json.loads((DADOS / "elenco.json").read_text(encoding="utf-8")))
+        for x in ("quem", "narrador", "lia", "beto", "nina", "caio"):
+            self.assertIn(x, texto)
+
+    def test_custo_dos_bonecos(self):
+        from darkops import custos
+        r = custos.resumo()
+        self.assertIn("bonecos", r["por_tarefa"])
+        self.assertGreater(r["com_bonecos"], r["por_video"])
+        self.assertEqual(r["com_prancha"], round(r["por_video"] + r["por_tarefa"]["prancha"], 2))
+
+
 class Comandos(unittest.TestCase):
     def test_comando_documentado(self):
         texto = (RAIZ / "docs" / "cli.md").read_text(encoding="utf-8")

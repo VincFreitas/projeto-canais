@@ -20,9 +20,10 @@ from . import config
 
 ARQUIVO = config.RAIZ / "dados" / "custos.jsonl"
 
-# o que cada vídeo chama na leva; a prancha só em canal com "motor_cena": "prancha", o carrossel só com Instagram
+# o que cada vídeo chama na leva; a prancha só em canal com "motor_cena": "prancha", a coreografia dos bonecos só com
+# "motor_cena": "bonecos", o carrossel só com Instagram
 POR_VIDEO = ("roteiro", "descricao", "visual", "carrossel")
-EXTRAS = ("prancha",)
+EXTRAS = ("prancha", "bonecos")
 
 # médias por chamada, em dólar no preço da API, medidas em 2026-11-11 (19 roteiros, 21 descrições, 8 revisões
 # visuais, 7 carrosséis e 10 pranchas); minutos é o tempo da chamada do Claude, sem a montagem do vídeo
@@ -32,6 +33,8 @@ REFERENCIA = {
     "visual": {"custo": 0.16, "minutos": 0.4, "modelo": "Sonnet 5"},
     "carrossel": {"custo": 0.11, "minutos": 0.6, "modelo": "Sonnet 5"},
     "prancha": {"custo": 3.25, "minutos": 13.9, "modelo": "Opus 5.5"},
+    # estimativa até haver medida: a coreografia é uma chamada do mesmo tamanho da prancha (mesmo modelo e esforço)
+    "bonecos": {"custo": 3.25, "minutos": 13.9, "modelo": "Opus 5.5"},
     "data": "2026-11-11",
 }
 
@@ -96,5 +99,6 @@ def resumo() -> dict:
 
     return {"fonte": "este PC" if proprio else f"medição do projeto em {REFERENCIA['data']}",
             "roteiros": medias.get("roteiro", {}).get("n", 0),
-            "por_video": soma(POR_VIDEO), "com_prancha": soma(POR_VIDEO + EXTRAS),
+            "por_video": soma(POR_VIDEO), "com_prancha": soma(POR_VIDEO + ("prancha",)),
+            "com_bonecos": soma(POR_VIDEO + ("bonecos",)),
             "por_tarefa": {t: round(base.get(t, REFERENCIA.get(t, {})).get("custo", 0), 2) for t in POR_VIDEO + EXTRAS}}
