@@ -84,5 +84,20 @@ class Instantes(unittest.TestCase):
         self.assertAlmostEqual(acoes[0]["t"], 1.2)
 
 
+class Simples(unittest.TestCase):
+    def test_vale_para_todo_exemplo(self):
+        elenco = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+        for arq in sorted((RAIZ / "roteiros").glob("exemplo-*.json")):
+            rot = json.loads(arq.read_text(encoding="utf-8"))
+            c = bonecos.simples(rot, elenco)
+            self.assertEqual(bonecos.validar(c, rot, elenco)[0], [], arq.name)
+            self.assertEqual({p["cena"] for p in c["planos"]}, set(range(len(rot["cenas"]))))
+
+    def test_simples_sem_quem(self):
+        rot = {"cenas": [{"texto": "Uma frase."}, {"texto": "Outra."}]}
+        c = bonecos.simples(rot, json.loads((DADOS / "elenco.json").read_text(encoding="utf-8")))
+        self.assertEqual(bonecos.validar(c, rot, {"personagens": []})[0], [])
+
+
 if __name__ == "__main__":
     unittest.main()

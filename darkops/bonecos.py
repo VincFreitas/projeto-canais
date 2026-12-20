@@ -308,3 +308,49 @@ def instantes(coreo: dict, palavras: list[list[dict]], inicios: list[float]) -> 
             acoes.append({**a, "cena": cena, "plano": k, "t": round(t, 4)})
     acoes.sort(key=lambda a: a["t"])
     return acoes, avisos
+
+
+def _primeira_palavra(texto: str) -> str | None:
+    for bruto in str(texto).split():
+        if _norm(bruto):
+            return bruto.strip(".,;:!?…\"'()[]«»—–-")
+    return None
+
+
+def falantes(roteiro: dict, elenco: dict | None) -> list[str]:
+    """Personagens que falam no roteiro, na ordem da primeira fala, só os que existem no elenco ou nos convidados."""
+    pessoas = _ids_personagens(roteiro, elenco)
+    vistos = []
+    for c in roteiro.get("cenas") or []:
+        q = c.get("quem")
+        if q in pessoas and q not in vistos:
+            vistos.append(q)
+    return vistos
+
+
+def simples(roteiro: dict, elenco: dict | None) -> dict:
+    """Coreografia automática, sempre válida: um plano por cena, cenário trocando a cada 4 cenas (com chicote na
+    troca), quem fala ganha a câmera "aproxima" e o gesto "fala" na primeira palavra, e o narrador ganha o plano geral.
+    Roteiro sem `quem` (ou com personagem que saiu do elenco): tudo no plano geral e nenhuma ação; a página põe os dois
+    primeiros do elenco em cena, reagindo calados."""
+    pessoas = _ids_personagens(roteiro, elenco)
+    quem_fala = falantes(roteiro, elenco)
+    planos = []
+    for i, cena in enumerate(roteiro.get("cenas") or []):
+        cenario = CENARIOS[(i // 4) % len(CENARIOS)]
+        troca = i > 0 and i % 4 == 0
+        q = cena.get("quem")
+        plano = {"cena": i, "cenario": cenario}
+        if q in pessoas:
+            outro = next((x for x in quem_fala if x != q), None)
+            plano["presentes"] = [q] + ([outro] if outro else [])
+            plano["camera"] = {"tipo": "chicote" if troca else "aproxima", "alvo": q}
+            palavra = _primeira_palavra(cena.get("texto", ""))
+            plano["acoes"] = [{"quem": q, "gesto": "fala", **({"palavra": palavra} if palavra else {})}]
+        else:
+            if quem_fala:
+                plano["presentes"] = quem_fala[:2]
+            plano["camera"] = {"tipo": "chicote" if troca else "geral"}
+            plano["acoes"] = []
+        planos.append(plano)
+    return {"versao": VERSAO, "planos": planos}
