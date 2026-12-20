@@ -24,10 +24,10 @@ Fábrica de canais de vídeo sem rosto que **roda no seu próprio PC**. Pesquisa
 
 <br clear="left">
 
-| Números reais (18 de dezembro de 2026, pelas APIs oficiais) | YouTube | Instagram |
+| Números reais (19 de dezembro de 2026, pelas APIs oficiais) | YouTube | Instagram |
 |---|---|---|
 | Vídeos publicados | 28 | 28 |
-| Visualizações | 19.286 | 8.085 |
+| Visualizações | 19.294 | 8.085 |
 | Curtidas | 616 | 143 |
 | Inscritos e seguidores | 47 | 6 |
 | Vídeo mais visto | 1.381 visualizações | 1.274 visualizações |
