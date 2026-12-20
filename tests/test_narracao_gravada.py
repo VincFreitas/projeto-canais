@@ -15,6 +15,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from darkops import entrada  # noqa: E402
+# na suíte inteira outro teste já importou o voz_local (narracao.py importa); importar aqui deixa o estado
+# igual em qualquer ordem, e o falso precisa valer mesmo assim
+from darkops import voz_local  # noqa: E402,F401
 
 
 def _ouvidas(texto: str, comeco: float = 0.5, passo: float = 0.4) -> list[dict]:
@@ -69,6 +72,7 @@ class Gravar(unittest.TestCase):
             falso = mock.Mock(tem_escuta=lambda: True,
                               transcrever=lambda *a, **k: {"palavras": _ouvidas(fala)})
             with mock.patch.dict(sys.modules, {"darkops.voz_local": falso}), \
+                    mock.patch("darkops.voz_local", falso), \
                     mock.patch.object(entrada.config, "OBRA", pasta / "obra"):
                 r = entrada.gravar_narracao(roteiro, pasta / "gravacao.wav", "pt")
             dados = json.loads(roteiro.read_text(encoding="utf-8"))
@@ -97,7 +101,9 @@ class Gravar(unittest.TestCase):
             falso = mock.Mock(tem_escuta=lambda: True,
                               transcrever=lambda *a, **k: {"palavras": _ouvidas("receita de bolo de cenoura")})
             with mock.patch.dict(sys.modules, {"darkops.voz_local": falso}), \
-                    mock.patch.object(entrada.config, "OBRA", pasta / "obra"), self.assertRaises(SystemExit):
+                    mock.patch("darkops.voz_local", falso), \
+                    mock.patch.object(entrada.config, "OBRA", pasta / "obra"), \
+                    self.assertRaisesRegex(SystemExit, "não bate com o roteiro"):
                 entrada.gravar_narracao(roteiro, pasta / "g.wav", "pt")
 
 
