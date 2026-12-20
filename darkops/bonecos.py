@@ -267,9 +267,27 @@ def validar(coreo: dict, roteiro: dict, elenco: dict | None) -> tuple[list[str],
 
 
 def _cartao_existe(nome) -> bool:
-    if not isinstance(nome, str) or not re.match(r"^[a-z0-9-]{1,40}$", nome):
+    if not isinstance(nome, str) or not re.match(r"^[a-z0-9_-]{1,40}$", nome):
         return False
     return (config.RAIZ / "web" / "ilustrador" / "pecas" / f"{nome}.svg").is_file()
+
+
+def cartao_svg(nome: str, traco: dict, lado: int = 512) -> str:
+    """A peça `nome` do ilustrador sozinha, fundo transparente, no traço do canal (ilustrador.traco): vira um cartão
+    de pé no cenário 3D. A peça encosta embaixo (a página põe a base no chão)."""
+    import random
+
+    from . import ilustrador as il
+    (x0, y0, w, h), _ = il._peca_svg(nome)
+    info = il.catalogo().get(nome, {})
+    escala = lado * .94 / max(w, h)
+    largura = w * escala
+    y = lado - 2 - (h * escala / 2 if info.get("ancora") == "centro" else 0)
+    desenho = il._Desenho(traco, lado, random.Random(0), 1.0)
+    corpo = il._peca(desenho, {"peca": nome, "x": lado / 2, "y": y, "largura": largura})
+    esp = traco["espessura"] * max(lado / 540, .5)
+    return (f'<svg xmlns="{il.SVG_NS}" width="{lado}" height="{lado}" viewBox="0 0 {lado} {lado}">'
+            f'<defs>{"".join(desenho.defs.values())}</defs><style>{il._estilo_css(traco, esp)}</style>{corpo}</svg>')
 
 
 def _achar(palavras_cena: list[dict], palavra, ocorrencia: int = 1) -> float | None:

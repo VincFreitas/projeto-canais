@@ -84,7 +84,7 @@ export function criar(ctx) {
     grupo, nome: "sala",
     luz: { exposicao: .9, ambiente: .35, bloom: 1.1, neblina: null, fundo: 0x1a1a1a },
     ambiente: ctx.ambiente(0xfff2dc, 0x5a4636),
-    palco: { centro: V(0, 0, 0), fundoZ: -4.5, frenteZ: 10 },
+    palco: { centro: V(0, 0, 0), fundoZ: -4.5, frenteZ: 10, limite: { x0: -7.6, x1: 7.6, y0: .25, y1: 4.7, z0: -4.6, z1: 10.6 } },
     atualizar() {},
   };
 }

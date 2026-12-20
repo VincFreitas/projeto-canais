@@ -141,6 +141,19 @@ class Elenco(unittest.TestCase):
             self.assertEqual(rc.call_args.kwargs.get("ferramentas", ()), ())
 
 
+class Cartao(unittest.TestCase):
+    def test_cartao_aceita_nome_com_sublinhado(self):
+        self.assertTrue(bonecos._cartao_existe("caixa_fosforo"))
+        self.assertFalse(bonecos._cartao_existe("../segredo"))
+
+    def test_cartao_svg_no_traco_do_canal(self):
+        from darkops import ilustrador
+        svg = bonecos.cartao_svg("caixa_fosforo", ilustrador.traco({"estilo": "desenho2d"}))
+        self.assertTrue(svg.startswith("<svg"))
+        self.assertIn('class="o"', svg)
+        self.assertNotIn("<script", svg)
+
+
 @unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
 class Pagina(unittest.TestCase):
     """A página dos bonecos no Chromium, desenhada pelo SwiftShader (igual em qualquer máquina)."""
@@ -159,6 +172,16 @@ class Pagina(unittest.TestCase):
     def test_quadro_igual_em_ordem_e_pulando(self):
         d = bonecos_teste.dados_minimos(duracao=2.0)
         self.assertEqual(bonecos_teste.foto(d, [0, .5, 1])[-1], bonecos_teste.foto(d, [1.0])[-1])
+
+    def test_catalogo_igual_nos_dois_lados(self):
+        js = bonecos_teste.catalogo()   # window.__bonecos.catalogo()
+        for nome, py in [("cenarios", bonecos.CENARIOS), ("cameras", bonecos.CAMERAS), ("gestos", bonecos.GESTOS),
+                         ("expressoes", bonecos.EXPRESSOES), ("piadas", bonecos.PIADAS), ("pecas", bonecos.PECAS_3D)]:
+            self.assertEqual(sorted(js[nome]), sorted(py), nome)
+
+    def test_cada_cenario_abre(self):
+        for c in bonecos.CENARIOS:
+            self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(1.0, cenario=c)), [], c)
 
     def test_sem_erro_de_js_e_sem_proibido(self):
         self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])

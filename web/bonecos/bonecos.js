@@ -17,6 +17,7 @@ import { LARG, ALT, CHAO, PADRAO, criarBoneco } from "./boneco.js";
 import { CENARIOS } from "./cenarios/index.js";
 import { GESTOS, EXPRESSOES, PIADAS, expressao } from "./gestos.js";
 import { CAMERAS } from "./cameras.js";
+import { PECAS, cartao } from "./pecas.js";
 
 const K = .0025;                       // metros por unidade de desenho do boneco (altura 1: uns 1,75 m)
 const NARRADOR = "narrador";
@@ -145,12 +146,33 @@ function presentesDe(plano, cena) {
 }
 // enquadramento de uma caixa {x0, x1, y0, y1, z}: a caixa ocupa `frac` da altura e no máximo 80% da largura;
 // câmera nivelada com o centro da caixa em `n` (de -1 a 1, para cima), acima da legenda
-function enquadra(c, frac, n, largura = true) {
+function enquadra(c, frac, n, largura = true, el = 0) {
   const h = c.y1 - c.y0, w = c.x1 - c.x0, asp = W / H;
   let d = h / (frac * 2 * TAN);
   if (largura) d = Math.max(d, w / (.8 * 2 * TAN * asp));
   const y = Math.max(.35, (c.y0 + c.y1) / 2 - n * d * TAN);
-  return { x: (c.x0 + c.x1) / 2, y, z: c.z, d, ang: 0, el: 0 };
+  return { x: (c.x0 + c.x1) / 2, y, z: c.z, d, ang: 0, el };
+}
+// objetos do plano: no "onde" pedido (relativo ao centro do cenário) ou ao lado do grupo, alternando os lados
+function posicionarObjetos(pl, centro, caixa) {
+  const saida = {};
+  let dir = caixa.x1 + .55, esq = caixa.x0 - .55;
+  (pl.objetosLista || []).forEach((o, j) => {
+    const p = o.dados, peca = o.peca;
+    if (Array.isArray(p.onde)) o.obj.position.set(centro.x + p.onde[0], centro.y + p.onde[1], centro.z + p.onde[2]);
+    else {
+      const largura = .9 * (p.escala || 1), y = peca.ancora === "centro" ? 1.3 : 0;
+      const x = j % 2 ? esq - largura / 2 : dir + largura / 2;
+      if (j % 2) esq -= largura + .2; else dir += largura + .2;
+      o.obj.position.set(x, centro.y + y, centro.z - .3);
+    }
+    o.obj.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o.obj), alto = Math.max(.8, b.max.y - b.min.y);
+    o.caixa = { x0: b.min.x - .15, x1: b.max.x + .15, y0: b.max.y - alto, y1: b.max.y + .1, z: (b.min.z + b.max.z) / 2 };
+    caixa.x0 = Math.min(caixa.x0, b.min.x); caixa.x1 = Math.max(caixa.x1, b.max.x); caixa.y1 = Math.max(caixa.y1, b.max.y);
+    saida[p.id] = { x: (b.min.x + b.max.x) / 2, z: o.caixa.z, topo: b.max.y, objeto: true };
+  });
+  return saida;
 }
 const quadroCam = e => ({ x: e.x, y: e.y, z: e.z, ld: Math.log(Math.max(.3, e.d)), ang: e.ang || 0, el: e.el || 0 });
 
@@ -172,23 +194,29 @@ function montarPlanos(T) {
       T.set(p.L, { x: e ? x + lado(e.entra, -1) * 3.2 : x, z, vis: 1 }, pl.ini);
     }
     pl.lugares = lugares;
-    // câmera: caixas dos presentes e do alvo
-    const caixaGrupo = { x0: 1e9, x1: -1e9, y0: 0, y1: 0, z: 0 };
+    // câmera: caixas dos presentes, dos objetos e do alvo
+    const caixaGrupo = { x0: 1e9, x1: -1e9, y0: 0, y1: 1.85, z: 0 };
     for (const q of presentes) {
-      const l = lugares[q], m = .45 * l.altura;
-      caixaGrupo.x0 = Math.min(caixaGrupo.x0, l.x - m * .7); caixaGrupo.x1 = Math.max(caixaGrupo.x1, l.x + m * .7);
+      const l = lugares[q], m = .27 * l.altura;
+      caixaGrupo.x0 = Math.min(caixaGrupo.x0, l.x - m); caixaGrupo.x1 = Math.max(caixaGrupo.x1, l.x + m);
       caixaGrupo.y1 = Math.max(caixaGrupo.y1, 1.05 * l.altura); caixaGrupo.z += l.z / presentes.length;
     }
+    if (!presentes.length) Object.assign(caixaGrupo, { x0: centro.x - .9, x1: centro.x + .9, z: centro.z });
+    const soPessoas = { ...caixaGrupo };
+    pl.alvos = { ...lugares, ...posicionarObjetos(pl, centro, caixaGrupo) };
+    // objetos entram no plano geral, mas sem afastar demais a câmera de quem está em cena
+    caixaGrupo.x0 = Math.max(caixaGrupo.x0, soPessoas.x0 - .7); caixaGrupo.x1 = Math.min(caixaGrupo.x1, soPessoas.x1 + .7);
     const cam = pl.camera || { tipo: "geral" };
+    const obj = (pl.objs || {})[cam.alvo];
     const alvo = lugares[cam.alvo] ? cam.alvo : lugares[cena && cena.quem] ? cena.quem : presentes[0];
-    const la = lugares[alvo];
+    const la = lugares[alvo] || { x: centro.x, z: centro.z, altura: 1.75 };
     const caixaDe = (y0, y1, w) => ({ x0: la.x - w * la.altura, x1: la.x + w * la.altura, y0: y0 * la.altura, y1: y1 * la.altura, z: la.z });
     const ctx = {
-      plano: pl, lado: lado(cam.lado, k % 2 ? -1 : 1), alvoObjeto: false, dur,
-      geral: f => enquadra(caixaGrupo, f, .28),
+      plano: pl, lado: lado(cam.lado, k % 2 ? -1 : 1), alvoObjeto: !!obj, dur,
+      geral: f => enquadra(caixaGrupo, f, .2, true, .12),
       corpo: f => enquadra(caixaDe(.35, 1.05, .2), f, .22, false),
       perto: f => enquadra(caixaDe(.6, 1.05, .15), f, .22, false),
-      objeto: f => enquadra(caixaGrupo, f, .22),
+      objeto: f => enquadra(obj ? obj.caixa : caixaGrupo, f, .15, false),
     };
     const spec = (CAMERAS[cam.tipo] || CAMERAS.geral)(ctx);
     const A = quadroCam(spec.A), B = quadroCam(spec.B);
@@ -224,13 +252,35 @@ function montarPlanos(T) {
   });
 }
 
+// objetos de cada plano (peça 3D ou cartão do ilustrador), escondidos até o plano entrar
+async function montarObjetos() {
+  for (const pl of PLANOS) {
+    pl.objetosLista = []; pl.objs = {};
+    if (!(pl.objetos || []).length) continue;
+    pl.objetosG = new THREE.Group(); pl.objetosG.visible = false; scene.add(pl.objetosG);
+    for (const o of pl.objetos) {
+      let peca = null;
+      try {
+        if (o.peca && PECAS[o.peca]) peca = PECAS[o.peca](THREE, o.cor, util);
+        else if (o.svg) peca = await cartao(THREE, o.svg);
+        else info.erros.push(`objeto ${o.id}: peça ${o.peca || o.cartao} indisponível`);
+      } catch (e) { info.erros.push(`objeto ${o.id}: ${e.message || e}`); }
+      if (!peca) continue;
+      const obj = new THREE.Group(); obj.add(peca.obj); obj.scale.setScalar(o.escala || 1);
+      pl.objetosG.add(obj);
+      const item = { dados: o, peca, obj, caixa: null };
+      pl.objetosLista.push(item); pl.objs[o.id] = item;
+    }
+  }
+}
+
 // ações presas às palavras (já com t calculado no Python)
 function montarAcoes(T) {
   for (const a of D.acoes || []) {
     const p = POR_ID[a.quem]; if (!p) continue;
     const pl = PLANOS[a.plano] || PLANOS[0], lug = (pl.lugares || {})[a.quem];
     const outroId = a.alvo && a.alvo !== "camera" ? a.alvo : (pl.presentesIds || []).find(q => q !== a.quem);
-    const outro = (pl.lugares || {})[outroId];
+    const outro = (pl.alvos || {})[outroId], alto = !!(outro && outro.objeto && outro.topo > 1.9);
     const s = lado(a.lado, outro && lug ? Math.sign(outro.x - lug.x) || 1 : 1);
     const t = Math.max(0, a.t);
     if (a.gesto === "anda") {
@@ -241,13 +291,13 @@ function montarAcoes(T) {
       GESTOS.anda({ tl: T, P: p.P, t, s, dur });
       T.to(p.L, { x: destino.x, z: destino.z, duration: dur, ease: "sine.inOut" }, t);
     } else if (a.gesto) {
-      GESTOS[a.gesto]({ tl: T, P: p.P, t, s, alto: false, dur: 1 });
+      GESTOS[a.gesto]({ tl: T, P: p.P, t, s, alto, dur: 1 });
     } else if (a.expressao) {
       expressao({ tl: T, P: p.P, t, nome: a.expressao });
     } else if (a.piada) {
       PIADAS[a.piada]({ tl: T, P: p.P, t });
     } else if (a.olhar) {
-      const alvoL = (pl.lugares || {})[a.olhar], ss = a.olhar === "camera" || !alvoL || !lug ? 0 : Math.sign(alvoL.x - lug.x);
+      const alvoL = (pl.alvos || {})[a.olhar], ss = a.olhar === "camera" || !alvoL || !lug ? 0 : Math.sign(alvoL.x - lug.x);
       T.to(p.P, { olharX: .85 * ss, vira: .35 * ss, olharY: 0, duration: .25, ease: "power2.out" }, t);
       T.to(p.P, { olharX: 0, vira: 0, duration: .4, ease: "power2.inOut" }, t + 2.6);
       (OLHAR[a.quem] ||= []).push([t - .05, t + 3]);
@@ -352,6 +402,7 @@ function montar(t) {
   avaliar(t);
   const k = planoEm(t), pl = PLANOS[k], cen = CEN[pl.cenario];
   for (const nome in CEN) CEN[nome].grupo.visible = nome === pl.cenario;
+  PLANOS.forEach((p, i) => { if (p.objetosG) p.objetosG.visible = i === k; });
   renderer.toneMappingExposure = cen.luz.exposicao;
   scene.environment = cen.ambiente; scene.environmentIntensity = cen.luz.ambiente;
   scene.background = corFundo.set(cen.luz.fundo);
@@ -363,8 +414,18 @@ function montar(t) {
   let ax = C.x;
   if (pl.segue && POR_ID[pl.alvo] && pl.lugares[pl.alvo]) ax += .6 * (cen.palco.centro.x + POR_ID[pl.alvo].L.x - pl.lugares[pl.alvo].x);
   camera.position.set(ax + dist * Math.sin(C.ang) * Math.cos(C.el), C.y + dist * Math.sin(C.el), C.z + dist * Math.cos(C.ang) * Math.cos(C.el));
+  const lim = cen.palco.limite;
+  if (lim) camera.position.set(clamp(camera.position.x, lim.x0, lim.x1), clamp(camera.position.y, lim.y0, lim.y1),
+                               clamp(camera.position.z, lim.z0, lim.z1));
   camera.lookAt(ax, C.y, C.z); camera.rotateY(C.yaw); camera.rotateZ(C.roll);
   camera.updateMatrixWorld();
+  for (const o of pl.objetosLista || []) {
+    if (o.peca.cartaz) o.obj.rotation.y = Math.atan2(camera.position.x - o.obj.position.x, camera.position.z - o.obj.position.z);
+    if (o.dados.gira && o.peca.gira !== undefined) {
+      const alvo = o.peca.gira || o.obj, ang = t * o.dados.gira * Math.PI * 2;
+      if (o.peca.eixo === "z") alvo.rotation.z = ang; else alvo.rotation.y = ang;
+    } else if (o.dados.gira) o.obj.rotation.y = t * o.dados.gira * Math.PI * 2;
+  }
   // personagens
   const quem = falanteEm(t), direita = V(1, 0, 0).applyQuaternion(camera.quaternion);
   const fal = POR_ID[quem] && POR_ID[quem].L.vis > .5 && pl.presentesIds.includes(quem) ? POR_ID[quem] : null;
@@ -411,7 +472,7 @@ function caixas(t) {
 
 function catalogo() {
   return { cenarios: Object.keys(CENARIOS), cameras: Object.keys(CAMERAS), gestos: Object.keys(GESTOS),
-           expressoes: Object.keys(EXPRESSOES), piadas: Object.keys(PIADAS), pecas: [] };
+           expressoes: Object.keys(EXPRESSOES), piadas: Object.keys(PIADAS), pecas: Object.keys(PECAS) };
 }
 
 // ------------------------------------------------------------------------------------------------ iniciar
@@ -442,7 +503,8 @@ async function iniciar(dados) {
   pmrem = new THREE.PMREMGenerator(renderer);
   const ap = D.aparencia || {};
   const ctx = { THREE, util, ap, sombra: q.sombra || 2048, ambiente };
-  PLANOS = (D.planos || []).map(p => ({ ...p })).filter(p => CENARIOS[p.cenario]);
+  PLANOS = (D.planos || []).map(p => ({ ...p }));
+  for (const p of PLANOS) if (!CENARIOS[p.cenario]) { info.erros.push(`cenário desconhecido: ${p.cenario}`); p.cenario = "sala"; }
   if (!PLANOS.length) PLANOS = [{ cena: 0, ini: 0, fim: DUR, cenario: "sala", camera: { tipo: "geral" } }];
   for (const nome of new Set(PLANOS.map(p => p.cenario))) {
     const c = CENARIOS[nome].criar(ctx);
@@ -472,6 +534,7 @@ async function iniciar(dados) {
   tl = gsap.timeline({ paused: true, defaults: { lazy: false } });
   const T = { to: (a, v, p) => tl.to(a, v, Math.max(0, p)), set: (a, v, p) => tl.set(a, v, Math.max(0, p)) };
   BORRA = [];
+  await montarObjetos();
   montarPlanos(T);
   montarAcoes(T);
   tl.set({}, {}, DUR);
