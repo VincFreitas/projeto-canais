@@ -13,8 +13,10 @@ from unittest import mock
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
+sys.path.insert(0, str(RAIZ / "tests"))
 
 from darkops import bonecos, plataformas  # noqa: E402
+import bonecos_teste  # noqa: E402
 
 DADOS = RAIZ / "tests" / "dados" / "bonecos"
 
@@ -137,6 +139,33 @@ class Elenco(unittest.TestCase):
             bonecos.elenco_criar(self._perfil(tmp))
             self.assertEqual(rc.call_args.kwargs["tarefa"], "elenco")
             self.assertEqual(rc.call_args.kwargs.get("ferramentas", ()), ())
+
+
+@unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
+class Pagina(unittest.TestCase):
+    """A página dos bonecos no Chromium, desenhada pelo SwiftShader (igual em qualquer máquina)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from darkops import palco_web
+        cls._motor_antes = palco_web._motor
+        palco_web._motor = "swiftshader"
+
+    @classmethod
+    def tearDownClass(cls):
+        from darkops import palco_web
+        palco_web._motor = cls._motor_antes
+
+    def test_quadro_igual_em_ordem_e_pulando(self):
+        d = bonecos_teste.dados_minimos(duracao=2.0)
+        self.assertEqual(bonecos_teste.foto(d, [0, .5, 1])[-1], bonecos_teste.foto(d, [1.0])[-1])
+
+    def test_sem_erro_de_js_e_sem_proibido(self):
+        self.assertEqual(bonecos_teste.erros(bonecos_teste.dados_minimos(2.0)), [])
+        for arq in sorted((RAIZ / "web" / "bonecos").rglob("*.js")):
+            texto = arq.read_text(encoding="utf-8")
+            for rx, msg in bonecos.PROIBIDO_JS:
+                self.assertIsNone(rx.search(texto), f"{arq.relative_to(RAIZ)}: {msg}")
 
 
 if __name__ == "__main__":

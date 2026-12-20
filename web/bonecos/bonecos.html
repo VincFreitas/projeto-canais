@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Motor de bonecos</title>
+<script type="importmap">
+{ "imports": { "three": "/web/node_modules/three/build/three.module.js",
+               "three/addons/": "/web/node_modules/three/examples/jsm/",
+               "gsap": "/web/node_modules/gsap/index.js" } }
+</script>
+<style>
+  html, body { margin: 0; width: var(--largura, 1080px); height: var(--altura, 1920px); overflow: hidden; background: #000; }
+  #palco, #palco canvas { position: absolute; inset: 0; }
+  #legenda { position: absolute; left: 0; right: 0; top: 61%; text-align: center; font: 900 94px "Arial Black", Arial, sans-serif;
+    color: #fff; white-space: nowrap; }
+  #linha { display: inline-block; -webkit-text-stroke: .17em #000; paint-order: stroke fill; transform-origin: 50% 50%; }
+  #capa { position: absolute; left: 0; right: 0; top: 8%; display: flex; justify-content: center; pointer-events: none; }
+  #capa-titulo { max-width: 86%; padding: .35em .6em; text-align: center; font: 900 calc(var(--largura, 1080px) * .085) "Arial Black", Arial, sans-serif;
+    line-height: 1.08; color: #fff; background: rgba(8, 10, 16, .72); border-bottom: .14em solid var(--marca, #ffd84a);
+    border-radius: .3em; -webkit-text-stroke: .06em #000; paint-order: stroke fill; }
+  #capa-titulo:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="palco"></div>
+<div id="legenda"><div id="linha"></div></div>
+<div id="capa"><div id="capa-titulo"></div></div>
+<script type="module" src="/web/bonecos/bonecos.js"></script>
+</body>
+</html>
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 · Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais -->

@@ -10,6 +10,7 @@ da página (web/bonecos), o render pelo palco 3D em trechos e a conferência. A 
 """
 import re
 import unicodedata
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import config
@@ -493,3 +494,53 @@ def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str) -> dic
         if isinstance(p, dict) and p.get("id") and p.get("voz"):
             vozes[p["id"]] = p["voz"]
     return vozes
+
+
+# ------------------------------------------------------------------------------------------------ página
+
+# O que nunca pode estar no JavaScript da página nem no efeito (o mesmo quadro tem de sair igual sempre)
+PROIBIDO_JS = [
+    (re.compile(r"\bMath\.random\s*\("), "Math.random (use uma semente: o mesmo quadro tem de sair igual)"),
+    (re.compile(r"\bDate\.now\s*\(|\bnew\s+Date\s*\(|\bperformance\.now\s*\("), "relógio (Date ou performance.now)"),
+    (re.compile(r"\b(requestAnimationFrame|setTimeout|setInterval)\s*\("), "animação fora da timeline"),
+    (re.compile(r"letterSpacing\s*:|[\"']letter-spacing[\"']\s*:"), "letterSpacing animado (o texto treme a cada quadro)"),
+    (re.compile(r"\.play\s*\(\s*\)|\brepeat\s*:\s*-1"), "timeline tocando sozinha ou repetição infinita"),
+]
+PAGINA = "web/bonecos/bonecos.html"
+
+
+def pronto() -> bool:
+    """A página precisa do Chromium do projeto (o mesmo do palco 3D) e do three.js e da GSAP em web/node_modules."""
+    import os
+
+    from . import palco_web  # noqa: F401  (põe PLAYWRIGHT_BROWSERS_PATH, se ainda não estiver no ambiente)
+    modulos = config.RAIZ / "web" / "node_modules"
+    pasta = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH", ""))
+    try:
+        import playwright  # noqa: F401
+    except ImportError:
+        return False
+    return ((modulos / "three" / "build" / "three.module.js").is_file() and (modulos / "gsap" / "index.js").is_file()
+            and pasta.is_dir() and any(pasta.glob("chromium*")))
+
+
+@contextmanager
+def pagina(largura: int = 1080, altura: int = 1920):
+    """(página, erros) da página dos bonecos aberta no Chromium do palco 3D, com a rede fechada: só os arquivos do
+    projeto, entregues sem servidor. `erros` junta os erros de JavaScript que a página lançar."""
+    from playwright.sync_api import sync_playwright
+
+    from . import palco_web
+    with sync_playwright() as p:
+        navegador = palco_web._abrir(p)
+        try:
+            pg = navegador.new_page(viewport={"width": largura, "height": altura})
+            pg.route("**/*", lambda rota: rota.abort())          # o resto da internet: nada
+            pg.route(f"{palco_web.ORIGEM}/**", palco_web._servir)  # registrada depois, vale primeiro
+            erros: list[str] = []
+            pg.on("pageerror", lambda e: erros.append(str(e)))
+            pg.goto(f"{palco_web.ORIGEM}/{PAGINA}")
+            pg.wait_for_function("window.__pronto === true", timeout=30000)
+            yield pg, erros
+        finally:
+            navegador.close()
