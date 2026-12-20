@@ -114,6 +114,9 @@
     <a href="{{ url_for('novo', pid=p.id) }}" class="{{ 'atual' if aba == 'novo' }}">{{ icone('video') }} Novo vídeo{{ trava }}</a>
     <a href="{{ url_for('estatisticas', pid=p.id) }}" class="{{ 'atual' if aba in ('estatisticas','estatisticas_tela','comentarios','aprendizado') or (aba == 'historico' and not avancado) }}">{{ icone('grafico') }} Resultados</a>
     <a href="{{ url_for('configurar', pid=p.id) }}" class="{{ 'atual' if aba == 'configurar' or (aba in ('conexoes','identidade_pagina','contas_criar') and not avancado) }}">{{ icone('ajustes') }} Ajustes</a>
+    {% if p.dados.motor_cena == 'bonecos' %}
+    <a href="{{ url_for('elenco_pagina', pid=p.id) }}" class="{{ 'atual' if aba == 'elenco_pagina' }}">{{ icone('elenco') }} Elenco</a>
+    {% endif %}
     {% if avancado %}
     <span class="abas-separador" title="Modo avançado"></span>
     <a href="{{ url_for('fila', pid=p.id) }}" class="{{ 'atual' if aba in ('fila','ver','editar','lotes') }}">{{ icone('fila') }} Fila{{ trava }}</a>

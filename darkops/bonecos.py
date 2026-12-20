@@ -514,11 +514,105 @@ def elenco_criar(perfil, refazer: bool = False) -> dict:
         dados["aprovado"] = False
         erros = elenco_validar(dados, perfil.dados.get("mercado", "pt-BR"))
         if not erros:
-            f = elenco_arquivo(perfil)
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(json.dumps(dados, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            elenco_gravar(perfil, dados)
             return dados
     raise RuntimeError("o Claude não conseguiu criar um elenco válido: " + "; ".join((erros or [])[:5]))
+
+
+def elenco_gravar(perfil, elenco: dict) -> None:
+    import json
+    f = elenco_arquivo(perfil)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(elenco, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def vozes_elenco(mercado: str) -> list[dict]:
+    """Vozes que um personagem pode ter: as do catálogo grátis do mercado com motor "auto" (Azure com a chave, senão
+    edge), as mesmas que o pedido do elenco oferece ao Claude."""
+    return [v for v in _vozes_catalogo(mercado).values() if v.get("motor") == "auto"]
+
+
+def elenco_trocar_voz(perfil, pid: str, voz: str) -> str:
+    """Troca a voz de um personagem (aba Elenco). Devolve "" ou o motivo da recusa: voz fora do catálogo, de outro
+    gênero ou já de outro personagem. Trocar a voz devolve o elenco para a aprovação do dono."""
+    elenco = elenco_ler(perfil)
+    pessoas = (elenco or {}).get("personagens") or []
+    pessoa = next((x for x in pessoas if isinstance(x, dict) and x.get("id") == pid), None)
+    if pessoa is None:
+        return "personagem não encontrado"
+    info = {v["voz"]: v for v in vozes_elenco(perfil.dados.get("mercado") or "pt-BR")}.get(voz)
+    if info is None:
+        return "essa voz não está no catálogo do canal"
+    if info.get("genero") and pessoa.get("genero") and info["genero"] != pessoa["genero"]:
+        return "essa voz é de outro gênero"
+    dono = next((x for x in pessoas if isinstance(x, dict) and x is not pessoa and x.get("voz") == voz), None)
+    if dono is not None:
+        return f"essa voz já é de {dono.get('nome', dono.get('id'))}"
+    if pessoa.get("voz") != voz:
+        pessoa["voz"] = voz
+        elenco["aprovado"] = False
+        elenco_gravar(perfil, elenco)
+    return ""
+
+
+RETRATO_ALT = 360   # altura do retrato de cada personagem na aba Elenco (px)
+
+
+def retratos_pasta(perfil) -> Path:
+    return Path(perfil.pasta) / "elenco"
+
+
+def retratos(perfil, refazer: bool = False) -> dict[str, Path]:
+    """Retrato de cada personagem (o boneco parado, fundo transparente) em perfis/<id>/elenco/<id do personagem>.png,
+    desenhado uma vez pelo Chromium do projeto e de novo só quando a aparência muda. Devolve {id: arquivo}."""
+    import base64
+    import hashlib
+    import io
+    import json
+
+    from PIL import Image
+    pessoas = [x for x in (elenco_ler(perfil) or {}).get("personagens") or []
+               if isinstance(x, dict) and _ID.match(str(x.get("id", "")))]
+    pasta = retratos_pasta(perfil)
+    marca = pasta / "retratos.json"
+    try:
+        feitos = json.loads(marca.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        feitos = {}
+
+    def chave(x):
+        return hashlib.sha256(json.dumps(x.get("aparencia") or {}, sort_keys=True).encode()).hexdigest()[:16]
+    faltam = [x for x in pessoas if refazer or feitos.get(x["id"]) != chave(x) or not (pasta / f"{x['id']}.png").is_file()]
+    if faltam and pronto():
+        with pagina(400, 400) as (pg, erros):
+            imagens = pg.evaluate("""async pessoas => {
+                const m = await import("/web/bonecos/boneco.js");
+                return pessoas.map(x => {
+                    const b = m.criarBoneco(x.id, x.aparencia || {});
+                    b.desenhar({ ...m.PADRAO, sorriso: .5 });
+                    return b.canvas.toDataURL("image/png");
+                });
+            }""", [{"id": x["id"], "aparencia": x.get("aparencia") or {}} for x in faltam])
+        pasta.mkdir(parents=True, exist_ok=True)
+        for x, url in zip(faltam, imagens):
+            img = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA")
+            caixa = img.getbbox()
+            if caixa:
+                m = 12
+                img = img.crop((max(0, caixa[0] - m), max(0, caixa[1] - m), min(img.width, caixa[2] + m),
+                                min(img.height, caixa[3] + m)))
+            img.thumbnail((RETRATO_ALT, RETRATO_ALT))
+            img.save(pasta / f"{x['id']}.png")
+            feitos[x["id"]] = chave(x)
+    elif faltam:
+        print("  os retratos do elenco precisam do Chromium do projeto (rode a instalação)")
+    ids = {x["id"] for x in pessoas}
+    for velho in pasta.glob("*.png"):          # personagem que saiu do elenco não deixa retrato
+        if velho.stem not in ids:
+            velho.unlink()
+    if pasta.is_dir():
+        marca.write_text(json.dumps({k: v for k, v in feitos.items() if k in ids}), encoding="utf-8")
+    return {x["id"]: pasta / f"{x['id']}.png" for x in pessoas if (pasta / f"{x['id']}.png").is_file()}
 
 
 def vozes_do_video(roteiro: dict, elenco: dict | None, voz_narrador: str) -> dict[str, str]:

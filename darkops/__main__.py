@@ -733,11 +733,14 @@ def cmd_elenco(a):
     if not elenco:
         print("o canal ainda não tem elenco (rode: elenco --criar)")
         sys.exit(1)
+    if a.criar or a.refazer or a.retratos:
+        print(f"retratos: {len(bonecos.retratos(perfil, refazer=a.retratos))} em {bonecos.retratos_pasta(perfil)}")
     print(f"elenco de {perfil.dados.get('nome', perfil.id)}: {'aprovado' if elenco.get('aprovado') else 'esperando aprovação'}")
     for pessoa in elenco.get("personagens") or []:
         print(f"  {pessoa['id']}: {pessoa.get('nome', '')} ({pessoa.get('papel', '')}), voz {pessoa.get('voz', '')}")
     for problema in bonecos.elenco_validar(elenco, perfil.dados.get("mercado") or "pt-BR"):
         print(f"  PROBLEMA: {problema}")
+
 
 def cmd_ilustrar(a):
     """Desenha as cenas com 'ilustracao' de um roteiro pelo motor próprio, para conferir antes de produzir."""
@@ -1364,6 +1367,7 @@ def criar_parser() -> argparse.ArgumentParser:
     g = s.add_mutually_exclusive_group()
     g.add_argument("--criar", action="store_true", help="pede ao Claude o elenco (de 4 a 6 personagens) se não houver")
     g.add_argument("--refazer", action="store_true", help="pede ao Claude um elenco novo no lugar do atual")
+    g.add_argument("--retratos", action="store_true", help="desenha de novo o retrato de cada personagem (aba Elenco)")
     g.add_argument("--mostrar", action="store_true", help="só mostra o elenco (o padrão)")
     s.set_defaults(fn=cmd_elenco)
 

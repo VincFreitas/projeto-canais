@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titulo %}Elenco · {{ d.nome }}{% endblock %}
+{% block corpo %}
+<h2>Elenco do canal</h2>
+<p class="dica">Os personagens fixos dos vídeos em desenho animado, cada um com a sua voz. O narrador (a voz do canal)
+  abre e fecha cada vídeo, fora da tela. Os vídeos só saem depois que você aprovar o elenco.</p>
+
+{% if not elenco %}
+<div class="cartao">
+  <p>O canal ainda não tem elenco.</p>
+  <form method="post" class="acoes"><input type="hidden" name="acao" value="criar">
+    <button class="botao">Criar o elenco com a IA</button>
+    <span class="dica">De 4 a 6 personagens a partir do assunto e das cores do canal (de 1 a 3 minutos).</span>
+  </form>
+</div>
+{% else %}
+<div class="cartao">
+  <p>{% if elenco.aprovado %}<span class="selo pronta">Aprovado</span>
+     {% else %}<span class="selo falta">Esperando a sua aprovação</span>{% endif %}
+     {{ pessoas | length }} personagens</p>
+  {% if problemas %}
+  <div class="aviso erro">Antes de aprovar, corrija: {{ problemas[:3] | join('; ') }}.</div>
+  {% endif %}
+  <div class="acoes">
+    {% if not elenco.aprovado %}
+    <form method="post"><input type="hidden" name="acao" value="aprovar">
+      <button class="botao" {{ 'disabled' if problemas }}>Aprovar o elenco</button></form>
+    {% endif %}
+    <form method="post" data-pergunta="Criar outro elenco do zero? Os personagens atuais serão trocados por novos.">
+      <input type="hidden" name="acao" value="refazer"><button class="botao secundario">Refazer com a IA</button></form>
+    {% if retratos | length < pessoas | length %}
+    <form method="post"><input type="hidden" name="acao" value="retratos">
+      <button class="botao secundario">Desenhar os personagens</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="elenco-grade">
+  {% for x in pessoas %}
+  <div class="cartao elenco-pessoa">
+    {% if x.id in retratos %}
+    <img class="elenco-retrato" src="{{ url_for('elenco_retrato', pid=p.id, arquivo=x.id ~ '.png') }}?v={{ retratos[x.id] }}"
+         alt="{{ x.nome }}" loading="lazy">
+    {% else %}
+    <div class="elenco-retrato elenco-sem" aria-hidden="true">{{ (x.nome or x.id)[:1] }}</div>
+    {% endif %}
+    <h3>{{ x.nome }}</h3>
+    <p class="dica">{{ x.papel }}</p>
+    <form method="post" class="elenco-voz">
+      <input type="hidden" name="acao" value="voz"><input type="hidden" name="id" value="{{ x.id }}">
+      <label for="voz-{{ x.id }}">Voz</label>
+      <select id="voz-{{ x.id }}" name="voz">
+        {% for v in vozes if not x.genero or not v.genero or v.genero == x.genero %}
+        {% set dono = usadas.get(v.voz) if v.voz != x.voz else none %}
+        <option value="{{ v.voz }}" {{ 'selected' if v.voz == x.voz }} {{ 'disabled' if dono }}>{{ v.nome }}{{ ' (voz de ' ~ dono ~ ')' if dono }}</option>
+        {% endfor %}
+      </select>
+      <button class="botao secundario">Trocar</button>
+    </form>
+    {% if amostras.get(x.voz) %}
+    <audio class="elenco-amostra" controls preload="none" src="{{ amostras[x.voz] }}" aria-label="Ouvir a voz de {{ x.nome }}"></audio>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+<!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
+<!-- Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais -->

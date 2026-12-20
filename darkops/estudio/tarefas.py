@@ -32,6 +32,8 @@ _TIPOS = {
     "analisar": (2, 6, "A análise da IA terminou: veja em Resultados."),
     "estatisticas": (0.5, 3, "Números atualizados."),
     "identidade": (2, 6, "A identidade visual está pronta para você aprovar."),
+    "elenco": (1, 3, "O elenco está pronto: ouça as vozes e aprove na aba Elenco."),
+    "bonecos-testar": (5, 20, "O teste dos bonecos terminou: veja os avisos e a folha de contato."),
     "autorizar-youtube": (1, 5, "YouTube conectado."),
     "conectar-github": (2, 6, "GitHub conectado e nuvem preparada."),
     "conectar-azure": (2, 6, "Conta da Microsoft conectada e chave da voz criada."),

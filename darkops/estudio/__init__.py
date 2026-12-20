@@ -2247,6 +2247,62 @@ def identidade_pagina(pid):
                            versao=int((pasta / "capa-youtube.png").stat().st_mtime) if (pasta / "capa-youtube.png").exists() else 0)
 
 
+@app.route("/p/<pid>/elenco", methods=["GET", "POST"])
+def elenco_pagina(pid):
+    """Elenco fixo do canal de bonecos: o retrato, o nome, o papel e a voz de cada personagem; aprovar, trocar a voz,
+    refazer pela IA ou desenhar de novo os retratos (as duas últimas viram tarefa)."""
+    from .. import bonecos
+    p = _perfil(pid)
+    elenco = bonecos.elenco_ler(p)
+    mercado = p.dados.get("mercado") or "pt-BR"
+    if request.method == "POST":
+        acao = request.form.get("acao")
+        tarefas = {"criar": ("Criar elenco", ["elenco", "--criar"]), "refazer": ("Criar elenco", ["elenco", "--refazer"]),
+                   "retratos": ("Desenhar elenco", ["elenco", "--retratos"])}
+        if acao in tarefas:
+            titulo, comando = tarefas[acao]
+            job = _iniciar_job(p, titulo, [comando])
+            return redirect(url_for("acompanhar", pid=pid, job=job, voltar=url_for("elenco_pagina", pid=pid)))
+        if not elenco:
+            flash("O canal ainda não tem elenco: crie primeiro.", "erro")
+        elif acao == "aprovar":
+            problemas = bonecos.elenco_validar(elenco, mercado)
+            if problemas:
+                flash("Não dá para aprovar ainda: " + problemas[0], "erro")
+            else:
+                elenco["aprovado"] = True
+                bonecos.elenco_gravar(p, elenco)
+                flash("Elenco aprovado. Os próximos vídeos saem com estes personagens.", "ok")
+        elif acao == "voz":
+            motivo = bonecos.elenco_trocar_voz(p, request.form.get("id", ""), request.form.get("voz", ""))
+            flash(f"Não deu para trocar a voz: {motivo}." if motivo else "Voz trocada. Ouça e aprove o elenco de novo.",
+                  "erro" if motivo else "ok")
+        return redirect(url_for("elenco_pagina", pid=pid))
+    pessoas = [x for x in (elenco or {}).get("personagens") or [] if isinstance(x, dict)]
+    pasta = bonecos.retratos_pasta(p)
+    retratos = {x["id"]: int((pasta / f"{x['id']}.png").stat().st_mtime) for x in pessoas
+                if bonecos._ID.match(str(x.get("id", ""))) and (pasta / f"{x['id']}.png").is_file()}
+    vozes = bonecos.vozes_elenco(mercado)
+    return render_template("elenco.html", p=p, d=p.dados, elenco=elenco, pessoas=pessoas, retratos=retratos,
+                           vozes=vozes, amostras={v["voz"]: v.get("url") for v in vozes},
+                           usadas={x.get("voz"): x.get("nome", x.get("id")) for x in pessoas},
+                           problemas=bonecos.elenco_validar(elenco, mercado) if elenco else [])
+
+
+@app.get("/p/<pid>/elenco/<arquivo>")
+def elenco_retrato(pid, arquivo):
+    from .. import bonecos
+    p = _perfil(pid)
+    achado = re.fullmatch(r"([a-z0-9_]{1,20})\.png", arquivo)
+    ids = {x.get("id") for x in (bonecos.elenco_ler(p) or {}).get("personagens") or [] if isinstance(x, dict)}
+    if not achado or achado.group(1) not in ids:
+        abort(404)
+    f = bonecos.retratos_pasta(p) / arquivo
+    if not f.is_file():
+        abort(404)
+    return send_file(f, mimetype="image/png")
+
+
 @app.get("/p/<pid>/marca/<arquivo>")
 def marca_arquivo(pid, arquivo):
     from .. import identidade

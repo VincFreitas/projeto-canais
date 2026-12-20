@@ -481,16 +481,17 @@ python -m darkops bonecos-escrever <roteiros> [...] [opções]
 
 ### `elenco`
 
-Mostra, cria ou refaz o elenco fixo do canal de bonecos (`perfis/<id>/elenco.json`, de 4 a 6 personagens com voz própria). O elenco novo espera a aprovação do dono na aba Elenco do Estúdio.
+Mostra, cria ou refaz o elenco fixo do canal de bonecos (`perfis/<id>/elenco.json`, de 4 a 6 personagens com voz própria). O elenco novo espera a aprovação do dono na aba Elenco do Estúdio. Ao criar ou refazer, desenha o retrato de cada personagem em `perfis/<id>/elenco/`.
 
 ```bash
-python -m darkops --perfil <id> elenco [--criar | --refazer | --mostrar]
+python -m darkops --perfil <id> elenco [--criar | --refazer | --retratos | --mostrar]
 ```
 
 | Argumento | O que faz |
 |---|---|
 | `--criar` | pede ao Claude o elenco se o canal não tiver |
 | `--refazer` | pede ao Claude um elenco novo no lugar do atual |
+| `--retratos` | desenha de novo o retrato de cada personagem |
 | `--mostrar` | só mostra o elenco (o padrão) |
 
 ### `ilustrar`

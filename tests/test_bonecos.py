@@ -419,3 +419,30 @@ class Render(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(bonecos.pronto(), "precisa do Chromium do projeto e de web/node_modules (npm ci em web/)")
+class Retratos(unittest.TestCase):
+    def test_um_retrato_por_personagem_desenhado_uma_vez(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            perfil = SimpleNamespace(pasta=Path(tmp), dados={"mercado": "pt-BR"})
+            elenco = json.loads((DADOS / "elenco.json").read_text(encoding="utf-8"))
+            bonecos.elenco_gravar(perfil, elenco)
+            feitos = bonecos.retratos(perfil)
+            self.assertEqual(sorted(feitos), sorted(x["id"] for x in elenco["personagens"]))
+            for arq in feitos.values():
+                img = Image.open(arq)
+                self.assertEqual(img.mode, "RGBA")
+                self.assertEqual(max(img.size), bonecos.RETRATO_ALT)
+                self.assertEqual(img.getpixel((0, 0))[3], 0)            # fundo transparente
+                self.assertGreater(len(img.convert("RGB").getcolors(1 << 16) or ()), 20)   # desenho de verdade, não um bloco
+            antes = {k: v.stat().st_mtime_ns for k, v in feitos.items()}
+            with mock.patch.object(bonecos, "pagina", side_effect=AssertionError("redesenhou")):
+                bonecos.retratos(perfil)                                  # nada mudou: não abre o Chromium
+            self.assertEqual(antes, {k: v.stat().st_mtime_ns for k, v in bonecos.retratos(perfil).items()})
+            # um personagem sai do elenco: o retrato dele some
+            elenco["personagens"].pop()
+            bonecos.elenco_gravar(perfil, elenco)
+            self.assertEqual(len(bonecos.retratos(perfil)), len(elenco["personagens"]))
+            self.assertEqual(len(list((Path(tmp) / "elenco").glob("*.png"))), len(elenco["personagens"]))
