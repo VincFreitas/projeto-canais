@@ -2,7 +2,7 @@
 
 # Projeto Canais
 
-[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.74.0%20beta-ffc400?style=flat-square)](darkops/__init__.py)
+[![Versão](https://img.shields.io/badge/vers%C3%A3o-0.75.0%20beta-ffc400?style=flat-square)](darkops/__init__.py)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Shield-blue?style=flat-square)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](#começar-em-3-passos)
 [![agendador](https://img.shields.io/badge/automa%C3%A7%C3%A3o-agendador%20pr%C3%B3prio-1d1b18?style=flat-square)](#postagem-automática)
@@ -10,7 +10,7 @@
 [![Agentes](https://img.shields.io/badge/agentes-AGENTS.md-111111?style=flat-square)](AGENTS.md)
 [![Site](https://img.shields.io/badge/site-projeto--canais-222?style=flat-square)](https://vincfreitas.github.io/projeto-canais/)
 
-> **Projeto Canais v0.74.0 (beta)** · criado por Vinicius Freitas · uso comercial liberado, inclusive monetização ([LICENSE](LICENSE))
+> **Projeto Canais v0.75.0 (beta)** · criado por Vinicius Freitas · uso comercial liberado, inclusive monetização ([LICENSE](LICENSE))
 
 Fábrica de canais de vídeo sem rosto que **roda no seu próprio PC**. Pesquisa o que já dá certo num assunto, escreve roteiros com fatos checados, narra, anima cada cena junto com a fala, confere o vídeo pronto e **posta no YouTube e no Instagram nos horários marcados, só o que você aprovou**. Tudo se controla pelo **Estúdio**, um painel local no navegador, e a postagem roda pelo **agendador próprio** no PC ou pelo **GitHub Actions** com o PC desligado.
 
@@ -182,6 +182,7 @@ Skills do Claude Code (em `.claude/skills/`; outro agente lê o `SKILL.md` e seg
 | Carrossel do Instagram | Sonnet 5 | US$ 0,11 |
 | **Total por vídeo curto** | | **US$ 2,33** |
 | Animação escrita pela IA (Prancha de Campo, opcional) | Opus 5.5 | + US$ 3,25 |
+| Coreografia dos bonecos (desenho animado, opcional; estimativa) | Opus 5.5 | + US$ 3,25 |
 
 Com um plano do Claude (Pro ou Max), não há cobrança por vídeo: cada vídeo usa uma parte do limite do plano, e quando o limite acaba a leva continua sozinha depois. Montar o vídeo no PC leva de 5 a 25 minutos, conforme o estilo e a placa de vídeo. O Estúdio anota o custo de cada chamada da IA em `dados/custos.jsonl` e mostra a média do seu PC em **Sobre o projeto**.
 

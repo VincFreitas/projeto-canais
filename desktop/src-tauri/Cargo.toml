@@ -1,6 +1,6 @@
 [package]
 name = "projeto-canais"
-version = "0.74.0"
+version = "0.75.0"
 description = "Projeto Canais: o Estúdio como aplicativo instalável"
 authors = ["Vinicius Freitas"]
 license-file = "../../LICENSE"

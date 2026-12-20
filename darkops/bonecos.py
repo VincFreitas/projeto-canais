@@ -890,6 +890,12 @@ def _trecho(d: dict, inicio: int, fim: int, saida: Path, largura: int, altura: i
         finally:
             if proc.poll() is None:
                 proc.kill()
+                proc.wait()
+            for tubo in (proc.stdin, proc.stderr):     # fechados à mão: senão o Python avisa arquivo aberto
+                try:
+                    tubo.close()
+                except OSError:
+                    pass
             navegador.close()
     tmp.replace(saida)
 
@@ -1058,7 +1064,7 @@ def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
                         problemas.append(f"fala {k + 1} ({t:.1f} s): {a} e {b} um em cima do outro")
         pg.evaluate("t => window.__bonecos.quadro(t)", 0)
         cinza = Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("L").resize((108, 192))
-        claros = 100 * sum(1 for v in cinza.getdata() if v > 70) / (108 * 192)
+        claros = 100 * sum(cinza.histogram()[71:]) / (108 * 192)
         if claros < CAPA_MIN_PCT:
             problemas.append(f"capa vazia: o primeiro quadro tem {claros:.1f}% de pontos claros (mínimo {CAPA_MIN_PCT}%)")
         if folha is not None and total > 0:
