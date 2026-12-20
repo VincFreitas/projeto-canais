@@ -9,7 +9,7 @@ Argumentos recebidos: $ARGUMENTS
 
 **Regra:** esta skill só **lê e rascunha**. Publicar resposta é falar em nome do canal: o usuário aprova cada uma na tela **Resultados > Comentários** do Estúdio (botão Responder), ou publica ele mesmo. Nunca rode `comentario-responder` sem o ok do usuário para aquela resposta.
 
-1. Atualize e leia os comentários já coletados (o n8n também faz isso a cada 3 horas):
+1. Atualize e leia os comentários já coletados (o agendador também faz isso a cada 3 horas):
    ```
    .\dark.ps1 --perfil <perfil> comentarios
    ```

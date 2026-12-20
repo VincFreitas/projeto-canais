@@ -7,13 +7,13 @@ import random
 import subprocess
 from pathlib import Path
 
-from . import config, hyperframes, narracao, render, visuais
+from . import camada, config, narracao, render, visuais
 from .perfis import TAMANHOS_LEGENDA
 
 PAUSA_PADRAO = 0.35
-# quantas camadas do HyperFrames rodam ao mesmo tempo: uma a cada 4 processadores lógicos, de 1 a 3, para o PC
-# fraco não travar (DARKOPS_HF_PARALELO no .env fixa)
-HF_PARALELO = hyperframes.paralelo()
+# quantas camadas animadas rodam ao mesmo tempo: uma a cada 4 processadores lógicos, de 1 a 3, para o PC
+# fraco não travar (DARKOPS_CAMADA_PARALELO no .env fixa)
+HF_PARALELO = camada.paralelo()
 LIMITE_VERTICAL_S = 180  # Shorts aceita até 3 min; TikTok e Reels rendem melhor bem abaixo disso
 
 
@@ -189,6 +189,12 @@ def _tipo_da_cena(roteiro: dict, indice: int) -> str:
     return "video" if (indice * proporcao) // 100 > ((indice - 1) * proporcao) // 100 else "foto"
 
 
+def _em_loop(roteiro: dict, perfil) -> bool:
+    """Fim em loop: o roteiro diz ("loop": true/false) ou vale o fim do vídeo escolhido no canal (palavra.GANCHOS)."""
+    from .palavra import gancho
+    return bool(roteiro.get("loop", gancho(perfil) == "loop")) and roteiro.get("formato", "vertical") == "vertical"
+
+
 def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     caminho = caminho.resolve()
     if json.loads(caminho.read_text(encoding="utf-8")).get("tipo") == "corte":  # corte de live: o vídeo já está pronto
@@ -237,12 +243,15 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
         (obra / sub).mkdir(parents=True, exist_ok=True)
 
     # Prancha de Campo: o vídeo inteiro é uma prancha técnica animada (cenas/<slug>.prancha.json), numa composição
-    # só do HyperFrames; sem 3D, sem foto e sem vídeo de fundo. A mixagem continua em render.juntar
+    # só do renderizador próprio; sem 3D, sem foto e sem vídeo de fundo. A mixagem continua em render.juntar
     from . import prancha
     if prancha.usa(roteiro, slug) and not post:
+        # duas velocidades (docs/movimento.md): a escolha do canal vale quando o roteiro não traz a dele
+        if roteiro.get("prancha_passos") is None and perfil.dados.get("prancha_passos") is not None:
+            roteiro["prancha_passos"] = perfil.dados["prancha_passos"]
         cena, duracoes, efeitos = prancha.produzir(
-            roteiro, slug, obra, lambda i, c: narracao.narrar(c["texto"].strip(), motor, voz, velocidade, idioma,
-                                                              obra / "audio" / f"{i:02d}"), PAUSA_PADRAO)
+            roteiro, slug, obra, lambda i, c: narracao.fala_da_cena(roteiro, c, i, caminho.parent, motor, voz,
+                                                                    velocidade, idioma, obra), PAUSA_PADRAO)
         config.SAIDA.mkdir(parents=True, exist_ok=True)
         video = config.SAIDA / f"{slug}-{formato}.mp4"
         print("mixando áudio")
@@ -252,6 +261,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
             if roteiro.get("efeitos", True) else None
         render.juntar([cena], faixa, video, float(roteiro.get("volume_musica", 0.12)), selo=None, efeitos=sfx,
                       mascote=False, cor_barra=roteiro.get("legenda_cor", "#5CF2E0"))
+        if _em_loop(roteiro, perfil):
+            render.emendar_loop(video)
         from .musica import _liberadas, salvar_credito
         licenca = _liberadas().get(faixa.relative_to(config.MUSICA).as_posix(), {}) \
             if isinstance(faixa, Path) and faixa.is_relative_to(config.MUSICA) else {}
@@ -294,8 +305,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     arquivos_cena, duracoes, visuais_usados = [], [], []
     efeitos: list[tuple[float, str]] = []  # (segundo no vídeo, som)
     total = len(roteiro["cenas"])
-    # a camada do HyperFrames de cada cena roda ao fundo enquanto a cena seguinte é desenhada (a abertura do
-    # HyperFrames é fixa, uns 20 s por cena, e as cenas não dependem umas das outras). Enquanto isso a duração da
+    # a camada animada de cada cena roda ao fundo enquanto a cena seguinte é desenhada (as cenas não dependem
+    # umas das outras e os Chromiums do renderizador se dividem entre elas). Enquanto isso a duração da
     # cena entra como estimativa (áudio + pausa, que bate com o arquivo em centésimos) e os efeitos sonoros são
     # realinhados no fim, com a duração real. Juntar todas as cenas numa abertura só foi medido e não ganhou tempo
     # (2026-11-09): a camada só começaria depois do último 3D e a captura de tela é o que pesa
@@ -306,14 +317,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
     for i, c in enumerate(roteiro["cenas"], 1):
         print(f"cena {i}/{total}")
         marcas_efeitos.append(len(efeitos))
-        if c.get("audio"):  # narração pronta: o trecho do áudio enviado, com o tempo das palavras já medido
-            audio = (caminho.parent / c["audio"]).resolve()
-            if not audio.exists():
-                raise SystemExit(f"Cena {i}: áudio não encontrado: {audio}")
-            palavras = c.get("palavras") or []
-        else:
-            audio, palavras = narracao.narrar(c["texto"].strip(), motor, voz, velocidade, idioma,
-                                              obra / "audio" / f"{i:02d}")
+        # narração pronta ou gravada pelo dono: o trecho do áudio, com o tempo das palavras já medido; senão a voz
+        audio, palavras = narracao.fala_da_cena(roteiro, c, i, caminho.parent, motor, voz, velocidade, idioma, obra)
         pausa = float(c.get("pausa", PAUSA_PADRAO))
         visual, depois_img = None, None
         # palco: a cena é programada em código (cenas/<slug>.py), sem desenho de IA nem busca de mídia
@@ -437,8 +442,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
 
         saida_cena = obra / "cenas" / f"cena{i:02d}.mp4"
         ass = None
-        # HyperFrames: a legenda e os destaques saem na camada animada, por cima da cena-base sem legenda
-        hf = roteiro.get("animacao_motor") == "hyperframes" and hyperframes.disponivel()
+        # camada animada: a legenda e os destaques saem por cima da cena-base sem legenda
+        hf = camada.ligada(roteiro) and camada.disponivel()
         cabecalho = _cabecalho(roteiro, i)
         if hf:
             if cabecalho:
@@ -447,7 +452,7 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
                 bruto = (roteiro.get("titulo_tela") or (roteiro.get("thumbnail") or {}).get("texto") or "") if i == 1 else ""
                 hf_etiqueta = None
                 hf_titulo = [x.strip() for x in (bruto if isinstance(bruto, list) else str(bruto).split("|")) if x.strip()]
-            hf_dados = {"v": hyperframes.VERSAO, "palavras": palavras, "destaque": destaque, "termo": termo, "selo": selo,
+            hf_dados = {"v": camada.VERSAO, "palavras": palavras, "destaque": destaque, "termo": termo, "selo": selo,
                         "rotulos": rotulos, "etiqueta": hf_etiqueta, "titulo": hf_titulo, "cor": roteiro.get("legenda_cor"),
                         "fonte": roteiro.get("legenda_fonte"), "modo": roteiro.get("legenda_modo"), "usar": usar_legenda}
         if usar_legenda and not hf:
@@ -481,14 +486,14 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
                 dur_base = render.cena(visual, audio, None, base, largura, altura, i, pausa, card, narrador, pixel,
                                        c.get("movimento"), transicao=not viva and not dossie)
                 try:
-                    dur = hyperframes.cena(
+                    dur = camada.cena(
                         base, palavras if usar_legenda else [], dur_base, largura, altura, i, saida_cena,
                         cor=roteiro.get("legenda_cor", "#FFE500"), fonte=roteiro.get("legenda_fonte", "Arial Black"),
                         semente=slug, etiqueta=hf_etiqueta, titulo=hf_titulo, destaque=destaque, termo=termo, selo=selo,
                         rotulos=rotulos, maximo=1 if palavra and not grupo else 3,
                         baixo=bool(c.get("animacao")) or estilo in ("cartoon", "pixel"), pixel=pixel, entrada=False)
                 except (RuntimeError, OSError, subprocess.SubprocessError) as erro:  # nunca trava o vídeo: volta ao antigo
-                    print(f"  {str(erro)[:200]}\n  cena {i} sem HyperFrames")
+                    print(f"  {str(erro)[:200]}\n  cena {i} sem a camada animada")
                     ass = None
                     if usar_legenda:
                         ass = obra / "cenas" / f"cena{i:02d}.ass"
@@ -549,6 +554,8 @@ def produzir(caminho: Path, legenda: bool | None = None) -> Path:
                   # a barra amarela é da pulga; os outros canais usam a cor de destaque da própria legenda
                   cor_barra="#FFD400" if perfil.id == PULGA else roteiro.get("legenda_cor", "#FFD400"),
                   dissolver=0.3 if dossie else 0.0)
+    if _em_loop(roteiro, perfil):
+        render.emendar_loop(video)
     from .musica import _liberadas, salvar_credito
     licenca = _liberadas().get(faixa.relative_to(config.MUSICA).as_posix(), {})         if isinstance(faixa, Path) and faixa.is_relative_to(config.MUSICA) else {}
     salvar_credito(video, faixa or "sem música", licenca)

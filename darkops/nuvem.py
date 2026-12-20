@@ -3,8 +3,8 @@
 """Modo nuvem: a reserva da postagem no GitHub Actions, para o canal postar mesmo com o PC desligado.
 
 Os dois modos trabalham juntos:
-  PC      n8n local às 12:00 e 19:00 (produz, publica e registra)
-  nuvem   GitHub Actions às 12:20 e 19:20, rodando o mesmo workflow do n8n, num repositório PRIVADO de fila
+  PC      agendador próprio às 12:00 e 19:00 (agendador.py: produz, publica e registra)
+  nuvem   GitHub Actions às 12:20 e 19:20, rodando o n8n com o mesmo caminho de comandos, num repositório PRIVADO de fila
 
 O repositório de fila (NUVEM_REPO no .env) guarda, por perfil, o perfil.json, os roteiros aprovados com vídeo
 pronto (o vídeo vai como arquivo da release "fila"), o estado.json (IDs já publicados) e o slots.json (qual
@@ -288,19 +288,30 @@ def postando_agora(perfil) -> str:
     return (reserva.get("slug") or "?") if slot and reserva.get("slot") == slot and fresca else ""
 
 
+def trava_do_slot(perfil) -> Path:
+    """A trava da reserva de um canal: em dados/, fora da pasta do perfil que vai e volta da nuvem."""
+    import hashlib
+    canal = hashlib.sha1(str(Path(perfil.controle).resolve()).encode("utf-8")).hexdigest()[:12]
+    return config.RAIZ / "dados" / "travas" / f"slot-{canal}.trava"
+
+
 def reservar_slot(perfil, slug: str = "") -> bool:
-    """Segura o horário da vez enquanto este lado posta. Falso se outra rodada já está postando nele (o gatilho do
-    n8n roda de 30 em 30 min e a postagem com vídeo por fazer passa disso). A reserva vence em RESERVA_MIN, para a
+    """Segura o horário da vez enquanto este lado posta. Falso se outra rodada já está postando nele (o
+    agendador confere de 30 em 30 min e a postagem com vídeo por fazer passa disso). A reserva vence em RESERVA_MIN, para a
     próxima rodada tentar de novo se a postagem caiu no meio. Guarda o vídeo da vez (`slug`), para a sincronização
     não concluir no meio um vídeo que esta rodada ainda está publicando. Fica só neste lado: não vai para o slots.json."""
     slot = slot_atual(perfil.dados.get("horarios", ["12:00", "19:00"]), fuso=mercados.fuso(perfil.dados))
     if not slot:
         return True
-    if postando_agora(perfil):
-        return False
-    perfil.controle.mkdir(parents=True, exist_ok=True)
-    (perfil.controle / "slot-reservado.json").write_text(
-        json.dumps({"slot": slot, "em": datetime.now(timezone.utc).isoformat(), "slug": slug}), encoding="utf-8")
+    from . import sistema
+    # conferir e gravar numa trava só: duas rodadas no mesmo segundo (a passada do Estúdio e a da tarefa do sistema,
+    # ou o n8n antigo durante a troca) não reservam as duas
+    with sistema.trava_exclusiva(trava_do_slot(perfil)) as pegou:
+        if not pegou or postando_agora(perfil):
+            return False
+        perfil.controle.mkdir(parents=True, exist_ok=True)
+        (perfil.controle / "slot-reservado.json").write_text(
+            json.dumps({"slot": slot, "em": datetime.now(timezone.utc).isoformat(), "slug": slug}), encoding="utf-8")
     return True
 
 
@@ -407,7 +418,7 @@ def _sincronizar(perfil, enviar_videos: bool = True) -> dict:
         perfil.controle.mkdir(parents=True, exist_ok=True)
         arquivo.write_text(json.dumps(junto, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 2. o que a nuvem já publicou sai da fila daqui (mesmo caminho do "Registrar publicação" do n8n)
+    # 2. o que a nuvem já publicou sai da fila daqui (mesmo caminho do "Registrar publicação" do agendador)
     agora, reserva = postando_agora(perfil), _reserva(perfil)
     slot = slot_atual(perfil.dados.get("horarios", ["12:00", "19:00"]), fuso=mercados.fuso(perfil.dados))
     for caminho in fila_mod.roteiros(perfil):
@@ -417,7 +428,7 @@ def _sincronizar(perfil, enviar_videos: bool = True) -> dict:
             if slug == agora:
                 # uma rodada daqui está publicando este vídeo agora: o "Registrar publicação" dela conclui e anota o
                 # horário. Em 2026-11-15 a rodada das 19h30 concluiu aqui o vídeo da rodada das 19h (o YouTube já
-                # tinha o ID), o horário ficou sem anotação e o n8n ia postar outro vídeo nas 19h
+                # tinha o ID), o horário ficou sem anotação e o PC ia postar outro vídeo nas 19h
                 continue
             video = config.SAIDA / f"{slug}-{dados.get('formato', 'vertical')}.mp4"
             try:

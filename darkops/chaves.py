@@ -44,6 +44,8 @@ def _teste(nome: str, valor: str, env: dict) -> tuple[str, int]:
     if nome == "GEMINI_API_KEY":
         return "Gemini", _pedir("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
                                 {"x-goog-api-key": valor})
+    if nome == "META_MODEL_API_KEY":  # reserva do Claude no Muse (muse.py); listar os modelos não cobra nada
+        return "Meta Model API", _pedir("https://api.meta.ai/v1/models", {"Authorization": f"Bearer {valor}"})
     return "", 0
 
 

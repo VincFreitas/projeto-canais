@@ -2,13 +2,14 @@
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
 """Instala sozinho os programas de que a automação precisa, dentro da pasta do projeto (dados/apps):
 
-  python -m darkops instalar-apps        Node.js portátil, n8n, Claude Code, workflow do n8n e início com o Windows
+  python -m darkops instalar-apps        Node.js portátil, Claude Code, Chromium do palco e o agendador da postagem
 
 Por que na pasta do projeto: sem administrador, sem mexer no PATH do Windows e longe do AppData. O terminal do app
 Claude (pacote MSIX) desvia o AppData para uma pasta virtual que o resto do Windows não vê; um `npm install -g`
 feito ali some fora do Claude. A pasta do projeto é a mesma para todos os processos.
 Cada download é conferido (SHA-256 publicado pelo Node.js e assinatura digital do Windows) antes de ser usado.
-Fica com o usuário só o que é conta: login no Claude Code, conta local do n8n, chaves e contas das plataformas.
+Fica com o usuário só o que é conta: login no Claude Code, chaves e contas das plataformas. O n8n não é mais
+instalado (decisão do dono em 2026-11-18): a postagem é do agendador próprio (agendador.py).
 """
 import hashlib
 import json
@@ -26,17 +27,15 @@ WINDOWS = os.name == "nt"
 PASTA = config.RAIZ / "dados" / "apps"
 NODE = PASTA / "node"
 NODE_BIN = NODE if WINDOWS else NODE / "bin"          # onde ficam node, npm e npx em cada sistema
-N8N = PASTA / "n8n"
-N8N_CMD = N8N / "node_modules" / ".bin" / ("n8n.cmd" if WINDOWS else "n8n")
-NODE_MAJOR = 24          # LTS testada com o n8n 2.x deste projeto
-N8N_VERSAO = "2"         # a última 2.x; a atualização de dependências sobe depois
+NODE_MAJOR = 24          # LTS do projeto (o npm põe o GSAP e o Three.js em web/)
+WEB = config.RAIZ / "web"  # bibliotecas do renderizador próprio, da Prancha e do palco 3D (web/package-lock.json)
 NODE_DIST = "https://nodejs.org/dist"
 # instaladores oficiais da Anthropic: install.ps1 no Windows, install.sh no macOS e no Linux
 CLAUDE_INSTALADOR = "https://claude.ai/install.ps1" if WINDOWS else "https://claude.ai/install.sh"
 
 
 def env_node() -> dict:
-    """Ambiente com o Node do projeto na frente do PATH (o n8n chama "node")."""
+    """Ambiente com o Node do projeto na frente do PATH (o npm chama "node")."""
     env = dict(os.environ)
     if (NODE_BIN / ("node.exe" if WINDOWS else "node")).exists():
         env["PATH"] = f"{NODE_BIN}{os.pathsep}{env.get('PATH', '')}"
@@ -118,20 +117,35 @@ def _npm() -> str | None:
     return str(local) if local.exists() else shutil.which("npm.cmd" if WINDOWS else "npm") or shutil.which("npm")
 
 
-def instalar_n8n() -> str:
-    """n8n na pasta do projeto (npm --prefix), com o Node do projeto. Leva de 5 a 15 minutos."""
-    if N8N_CMD.exists():
-        return str(N8N_CMD)
+def web_versoes() -> dict[str, tuple[str | None, str | None]]:
+    """{pacote: (versão instalada em web/node_modules, versão que o package-lock.json do app pede)}."""
+    try:
+        trava = json.loads((WEB / "package-lock.json").read_text(encoding="utf-8")).get("packages", {})
+    except (OSError, ValueError):
+        trava = {}
+    versoes = {}
+    for nome in ("gsap", "three"):
+        try:
+            atual = json.loads((WEB / "node_modules" / nome / "package.json").read_text(encoding="utf-8"))["version"]
+        except (OSError, ValueError, KeyError):
+            atual = None
+        versoes[nome] = (atual, trava.get(f"node_modules/{nome}", {}).get("version"))
+    return versoes
+
+
+def instalar_web() -> str:
+    """GSAP e Three.js em web/node_modules, nas versões exatas do package-lock.json (npm ci): o renderizador próprio,
+    a Prancha e o palco 3D carregam daí. As versões novas chegam com a versão nova do app (Dependabot)."""
+    if all(atual and atual == quer for atual, quer in web_versoes().values()):
+        return "já instalado"
     npm = _npm()
     if not npm:
-        raise SystemExit("npm não encontrado: instale o Node.js antes (python -m darkops instalar-apps)")
-    print("instalando o n8n (de 5 a 15 minutos, cerca de 600 MB)...")
-    N8N.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run([str(npm), "install", "--prefix", str(N8N), f"n8n@{N8N_VERSAO}", "--no-audit", "--no-fund",
-                           "--loglevel=error"], env=env_node(), timeout=3600)
-    if proc.returncode != 0 or not N8N_CMD.exists():
-        raise SystemExit("o npm não conseguiu instalar o n8n (veja a mensagem acima) ")
-    return str(N8N_CMD)
+        raise SystemExit("falta o npm do Node.js (instale o Node.js antes)")
+    proc = subprocess.run([npm, "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=WEB, env=env_node(),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    if proc.returncode != 0:
+        raise SystemExit(f"npm ci em web/ falhou: {(proc.stderr or proc.stdout).strip()[-300:]}")
+    return ", ".join(f"{n} {a}" for n, (a, _) in web_versoes().items())
 
 
 def claude_instalado() -> str | None:
@@ -159,40 +173,12 @@ def instalar_claude() -> str:
     return str(exe)
 
 
-def iniciar_com_windows() -> None:
-    """Liga o n8n quando a pessoa entra no computador, para postar às 12h e às 19h mesmo sem abrir o Estúdio.
-    Windows: atalho na pasta Inicializar. Linux: ~/.config/autostart (padrão XDG). macOS: LaunchAgent do usuário."""
-    if WINDOWS:
-        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(config.RAIZ / "n8n" / "iniciar-com-windows.ps1")], check=True)
-        return
-    import sys as _sys
-    comando = [_sys.executable, "-c", "from darkops import app; app.ligar_n8n()"]
-    if _sys.platform == "darwin":
-        destino = Path.home() / "Library" / "LaunchAgents" / "com.projeto-canais.n8n.plist"
-        argumentos = "".join(f"<string>{c}</string>" for c in comando)
-        texto = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
-                 '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>'
-                 '<key>Label</key><string>com.projeto-canais.n8n</string>'
-                 f'<key>ProgramArguments</key><array>{argumentos}</array>'
-                 f'<key>WorkingDirectory</key><string>{config.RAIZ}</string>'
-                 '<key>RunAtLoad</key><true/></dict></plist>\n')
-    else:
-        destino = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / \
-            "projeto-canais-n8n.desktop"
-        texto = ("[Desktop Entry]\nType=Application\nName=n8n (Projeto Canais)\n"
-                 f"Exec=sh -c 'cd \"{config.RAIZ}\" && \"{_sys.executable}\" -c \"from darkops import app; "
-                 "app.ligar_n8n()\"'\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n")
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(texto, encoding="utf-8")
-
-
 PLAYWRIGHT = PASTA / "ms-playwright"  # navegador do palco 3D (palco_web.py)
 
 
 def env_playwright() -> dict:
     """Aponta o Playwright para o Chromium da pasta do projeto: instalado pelo terminal do app Claude, o padrão
-    (%LOCALAPPDATA%\\ms-playwright) cai na pasta virtual do pacote e o n8n não acha (a postagem falha)."""
+    (%LOCALAPPDATA%\\ms-playwright) cai na pasta virtual do pacote e o agendador não acha (a postagem falha)."""
     return {"PLAYWRIGHT_BROWSERS_PATH": str(PLAYWRIGHT)}
 
 
@@ -210,7 +196,7 @@ def instalar_playwright() -> str:
     return str(PLAYWRIGHT)
 
 
-def instalar_tudo(claude: bool = True, n8n: bool = True, logon: bool = True) -> list[str]:
+def instalar_tudo(claude: bool = True, agendador: bool = True) -> list[str]:
     """Cada etapa é independente: uma falha não impede as outras. Devolve a lista de falhas."""
     falhas = []
 
@@ -222,15 +208,12 @@ def instalar_tudo(claude: bool = True, n8n: bool = True, logon: bool = True) -> 
             falhas.append(nome)
             print(f"FALHOU: {nome}: {ocultar(str(erro))}")
 
-    if n8n:
-        etapa("Node.js", instalar_node)
-        etapa("n8n", instalar_n8n)
-        if N8N_CMD.exists():
-            if logon:  # antes do workflow: o reinício do n8n usa este atalho para abrir fora do terminal do agente
-                etapa("n8n iniciando com o Windows", iniciar_com_windows)
-            from .instalacao import gerar_workflow
-            etapa("workflow de postagem no n8n", lambda: gerar_workflow(importar=True) and "importado e ligado")
+    etapa("Node.js", instalar_node)
+    etapa("GSAP e Three.js (animação, Prancha e palco 3D)", instalar_web)
     if claude:
         etapa("Claude Code", instalar_claude)
     etapa("Chromium do palco 3D", instalar_playwright)
+    if agendador:  # posta às 12h e 19h e roda as rotinas com o Estúdio fechado, sem janela
+        from . import agendador as agenda
+        etapa("agendador da postagem (tarefa do sistema)", agenda.instalar)
     return falhas

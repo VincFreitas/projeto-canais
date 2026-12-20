@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
-"""Rotina de integridade e segurança da aplicação (todo dia, pelo Estúdio e pelo n8n; `python -m darkops integridade`).
+"""Rotina de integridade e segurança da aplicação (todo dia, pelo Estúdio e pelo agendador; `python -m darkops integridade`).
 
 Confere, sem mudar nada:
 - arquivos do app: o que mudou em relação à versão do Git (normal para quem mexe no código) e o banco do Git sem
@@ -10,8 +10,8 @@ Confere, sem mudar nada:
 - programas instalados pelo app (Node, ffmpeg, Chromium, desenho no PC): o SHA-256 de cada executável contra o da
   última conferência. Mudou o arquivo sem mudar a versão, é sinal de arquivo trocado por fora;
 - pacotes Python: cada arquivo contra o SHA-256 que o próprio pip gravou no RECORD na instalação;
-- falhas conhecidas: OSV.dev (banco aberto de vulnerabilidades) nos pacotes Python e `npm audit` no n8n e no
-  HyperFrames;
+- falhas conhecidas: OSV.dev (banco aberto de vulnerabilidades) nos pacotes Python e `npm audit` nas
+  bibliotecas do web/ (GSAP e Three.js);
 - o Estúdio aberto recusa Host de fora (DNS rebinding) e POST sem Origin (CSRF);
 - créditos de autoria e espaço em disco.
 
@@ -43,7 +43,8 @@ OSV = "https://api.osv.dev/v1"
 # formatos de chave e token que nunca podem estar num arquivo versionado
 CHAVES = re.compile(r"GOCSPX-[A-Za-z0-9_-]{10,}|\bya29\.[A-Za-z0-9._-]{20,}|\b1//0[A-Za-z0-9._-]{20,}|"
                     r"\bEAA[A-Za-z0-9]{30,}|\bIGAA[A-Za-z0-9]{30,}|sk-ant-[A-Za-z0-9_-]{20,}|"
-                    r"\bAIza[0-9A-Za-z_-]{35}\b|\bghp_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{40,}")
+                    r"\bAIza[0-9A-Za-z_-]{35}\b|\bghp_[A-Za-z0-9]{36}\b|\bgithub_pat_[A-Za-z0-9_]{40,}|"
+                    r"\bLLM_\d{10,}_[A-Za-z0-9._-]{20,}")
 SEGREDOS_GIT = (".env", "credenciais/", "token", "client_secret")
 
 
@@ -155,12 +156,6 @@ def _programas() -> dict[str, Path]:
     from . import apps
     node = apps.node_exe()
     achados: dict[str, Path | None] = {"node": Path(node) if node else None}
-    try:
-        from . import hyperframes
-        for nome in ("ffmpeg", "ffprobe"):
-            achados[f"{nome} (HyperFrames)"] = hyperframes.PASTA / "bin" / sistema.exe(nome)
-    except ImportError:
-        pass
     # o Z-Image é opção desligada desde 2026-11-18, mas um sd-cli que ficou no disco continua conferido
     achados["Z-Image opcional (sd.cpp)"] = config.MODELOS / "sd" / sistema.exe("sd-cli")
     for chrome in sorted(apps.PLAYWRIGHT.glob("chromium*/chrome-*/" + sistema.exe("chrome")))[-1:] + \
@@ -302,15 +297,11 @@ def falhas_python() -> tuple[list[dict], dict[str, list[str]]]:
 
 def falhas_npm() -> list[dict]:
     from . import apps
-    try:
-        from .hyperframes import PASTA as HF
-    except ImportError:
-        HF = None
     npm = sistema.npm()
     if not npm:
         return []
     itens = []
-    for nome, pasta in (("n8n", apps.N8N), ("HyperFrames", HF)):
+    for nome, pasta in (("web", apps.WEB),):  # GSAP e Three.js (renderizador próprio, Prancha e palco 3D)
         if not pasta or not (pasta / "package-lock.json").exists():
             continue
         try:
@@ -323,8 +314,8 @@ def falhas_npm() -> list[dict]:
             continue
         graves = meta.get("critical", 0), meta.get("high", 0)
         texto = f"{graves[0]} crítica(s), {graves[1]} alta(s), {meta.get('moderate', 0)} moderada(s)"
-        # aviso, nunca problema: são dependências internas do pacote, que só somem na versão nova dele (o n8n escuta
-        # só em 127.0.0.1); "problema" deixaria a Saúde do app vermelha para sempre e ninguém olharia mais
+        # aviso, nunca problema: são dependências internas do pacote, que só somem na versão nova dele (nada dele escuta
+        # na rede); "problema" deixaria a Saúde do app vermelha para sempre e ninguém olharia mais
         situacao = AVISO if graves[0] or graves[1] else OK
         itens.append(_item(f"npm-{nome}", f"Falhas conhecidas ({nome})", situacao,
                            f"npm audit: {texto}." + (" Atualize o pacote em Atualizações; o que depende do "

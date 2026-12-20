@@ -360,7 +360,7 @@ def responder_automatico(perfil) -> int:
 
 
 def ciclo(perfil, ia: bool = True) -> dict:
-    """O que o n8n roda: coleta, classifica e (só se o dono ligou) responde sozinho o que é simples."""
+    """O que o agendador roda a cada 3 horas: coleta, classifica e (só se o dono ligou) responde sozinho o que é simples."""
     dados = coletar(perfil)
     from .palavra import responder as responder_palavra
     responder_palavra(perfil, dados)  # quem comentou a palavra da chamada final (DARK) recebe o link do projeto

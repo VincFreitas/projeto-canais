@@ -3,7 +3,7 @@
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
 #
 # Instalação no macOS e no Linux (o instalar.ps1 faz o mesmo no Windows). Rode de novo para atualizar o yt-dlp.
-#   ./instalar.sh            instala tudo (Python do projeto, pacotes, voz offline, Node, n8n, Claude Code, Chromium)
+#   ./instalar.sh            instala tudo (Python do projeto, pacotes, voz offline, Node, Claude Code, Chromium e o agendador no cron ou no launchd)
 #   ./instalar.sh --sem-apps só a parte Python
 # Precisa de: Python 3.11 ou mais novo, curl e git. Nada é instalado no sistema: tudo fica nesta pasta (dados/apps).
 set -euo pipefail

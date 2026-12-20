@@ -55,7 +55,7 @@ def dados() -> dict:
     from .. import fila as fila_mod
     from ..aparencia import garantir
     from ..perfis import listar
-    from . import _n8n_online, _proximos_horarios, _situacao
+    from . import _automacao, _proximos_horarios, _situacao
     canais, atencao, proximos = [], [], []
     tot = {"canais": 0, "ativos": 0, "publicados": 0, "aprovados": 0, "esperando": 0, "inscritos": 0,
            "seguidores_ig": 0, "visualizacoes": 0}
@@ -109,9 +109,13 @@ def dados() -> dict:
             etapa = ultima[21:ultima.index("]")] if "]" in ultima else "postagem"
             atencao.append({"nivel": "erro", "id": p.id, "link": "painel",
                             "texto": f"{d.get('nome')}: falhou em \"{etapa}\" em {ultima[8:10]}/{ultima[5:7]} às {ultima[11:16]}"})
-    if canais and not _n8n_online():
-        atencao.insert(0, {"nivel": "erro", "id": None, "texto": "O n8n está desligado: as postagens do PC não saem.",
-                           "link": None})
+    automacao = _automacao() if canais else {}
+    if canais and automacao.get("n8n"):
+        atencao.insert(0, {"nivel": "aviso", "id": canais[0]["id"], "link": "conexoes",
+                           "texto": "O n8n antigo ainda posta neste PC: troque pelo agendador do Projeto Canais."})
+    elif canais and not automacao.get("tarefa"):  # com o Estúdio aberto a postagem sai; fechado, não
+        atencao.insert(0, {"nivel": "aviso", "id": canais[0]["id"], "link": "conexoes",
+                           "texto": "Com o Estúdio fechado as postagens do PC não saem: ligue o agendador."})
     proximos.sort(key=lambda x: datetime.strptime(x["quando"], "%d/%m %H:%M").replace(year=date.today().year))
     dica = DICAS[date.today().toordinal() % len(DICAS)]
     outras = [DICAS[(date.today().toordinal() + k) % len(DICAS)] for k in (1, 2)]

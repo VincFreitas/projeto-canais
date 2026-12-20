@@ -5,8 +5,9 @@
   python -m darkops vozes-amostras                       grava as amostras das vozes grátis que faltam
   python -m darkops vozes-amostras --motor gemini --mercado pt-BR    amostras de uma opção paga (precisa da chave)
 
-Vozes grátis (Azure, que sem chave cai no Edge com os mesmos nomes, e Piper offline): as amostras vêm prontas no
-repositório, em assets/vozes/amostras/<mercado>/, para quem está criando o canal ouvir sem chave nenhuma.
+Vozes grátis (as do Azure, que pedem a chave grátis, o Kokoro e o Piper offline): as amostras vêm prontas no
+repositório, em assets/vozes/amostras/<mercado>/, para quem está criando o canal ouvir sem chave nenhuma. Sem a chave
+do Azure, o motor auto narra com o Kokoro do mesmo gênero, no PC.
 Vozes pagas (ElevenLabs, Chirp 3 HD, Gemini): só com a chave da pessoa. As amostras dela ficam em
 dados/amostras-voz/<mercado>/ (fora do Git) e o estado da geração em dados/amostras-voz/estado.json.
 """
@@ -177,13 +178,18 @@ def url(arquivo: Path) -> str | None:
 
 
 def gratis(cod: str) -> list[dict]:
-    itens = azure(cod)
+    from . import voz_local
+    itens = []
+    sem_chave = not (config.AZURE_SPEECH_KEY and config.AZURE_SPEECH_REGION)
+    for item in azure(cod):  # sem a chave do Azure, o motor auto fala com o Kokoro (o edge-tts saiu)
+        if sem_chave:
+            item["nota"] = (item["nota"] + "; " if item["nota"] else "") + "precisa da chave grátis do Azure"
+        itens.append(item)
     piper = narracao.VOZES_PIPER.get(mercados.MERCADOS[cod]["idioma"])
     # Piper só no país do modelo (pt_BR-faber não serve para Portugal)
     if piper and piper.startswith(cod.replace("-", "_")) and (narracao.PASTA_PIPER / f"{piper}.onnx").exists():
         itens.append({"motor": "piper", "voz": piper, "genero": "", "nome": "Piper (offline)", "temas": [],
-                      "nota": "roda no seu PC sem internet; mais robótica"})
-    from . import voz_local
+                      "nota": "roda no seu PC; mais robótica; sem garantia para canal monetizado"})
     if cod == "pt-BR" and voz_local.tem_voz():  # Kokoro (Apache 2.0): grátis, no PC, sem chave
         for voz, nome in voz_local.VOZES_PT.items():
             curto = nome.split()[0]
@@ -339,11 +345,10 @@ def _sintetizar(motor: str, voz: str, cod: str, destino: Path) -> None:
     texto = TEXTOS[mercados.MERCADOS[cod]["idioma"]]
     with tempfile.TemporaryDirectory() as pasta:
         base = Path(pasta) / "amostra"
-        if motor == "auto":
-            if config.AZURE_SPEECH_KEY and config.AZURE_SPEECH_REGION:
-                audio, _ = narracao._azure(texto, voz, "+0%", base, cod)
-            else:
-                audio, _ = narracao._edge(texto, voz, "+0%", base)
+        if motor == "auto":  # amostra das vozes do Azure: só com a chave (o edge-tts não é mais usado)
+            if not (config.AZURE_SPEECH_KEY and config.AZURE_SPEECH_REGION):
+                raise SystemExit("as amostras das vozes do Azure precisam da chave do Azure no .env")
+            audio, _ = narracao._azure(texto, voz, "+0%", base, cod)
         else:
             if motor == "chatterbox" and voz == "minha-voz":
                 voz = f"{mercados.MERCADOS[cod]['idioma']}|minha-voz"

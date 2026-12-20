@@ -4,7 +4,7 @@
 
   python -m darkops leva [--quantidade N]      escreve N roteiros com o Claude Code e gera a prévia de cada um
   python -m darkops leva --se-faltar [--fundo] só cria se o perfil pedir reabastecimento e a fila tiver
-                                               leva_minimo vídeos ou menos (o n8n chama depois de cada post)
+                                               leva_minimo vídeos ou menos (o agendador chama depois de cada post)
 
 Os roteiros são escritos pelo Claude Code do próprio PC (/escrever-roteiro, com pesquisa e fontes), no nicho,
 formato e duração do perfil. Tudo entra na fila sem aprovação; com a aprovação automática do canal (aprovacao.py), o que passa nas
@@ -88,11 +88,12 @@ def _claude() -> str | None:
 # esforço de raciocínio por tarefa: tarefa simples gasta menos do limite do plano do Claude
 ESFORCO = {"roteiro": "high", "analise": "high", "aprendizado": "high", "ajuste": "medium",
            "descricao": "low", "comentarios": "low", "nomes": "low", "visual": "medium", "carrossel": "medium",
-           "prancha": "high", "ferramentas": "medium", "cortes": "medium", "ilustracao": "medium"}
+           "prancha": "high", "ferramentas": "medium", "cortes": "medium", "ilustracao": "medium",
+           "ilustracao_revisao": "medium"}
 # modelo por tarefa (roteador por nível): tarefa curta vai para um modelo menor e mais rápido, que gasta menos do
 # limite do plano; roteiro, análise, aprendizado e ajuste ficam no modelo padrão do Claude Code (o maior)
 MODELO = {"descricao": "haiku", "comentarios": "haiku", "nomes": "haiku", "visual": "sonnet", "carrossel": "sonnet",
-          "ferramentas": "sonnet", "cortes": "sonnet", "ilustracao": "sonnet"}
+          "ferramentas": "sonnet", "cortes": "sonnet", "ilustracao": "sonnet", "ilustracao_revisao": "sonnet"}
 _LIMITE = re.compile(r"usage limit|limit reached|hit your limit|rate.?limit|out of (extra )?usage|"
                      r"limite de uso|resets? (at|às|as)? ?\d", re.I)
 
@@ -151,18 +152,66 @@ def rodar_claude(pedido: str, ferramentas: tuple[str, ...] = (), timeout: int = 
         + (["--allowedTools", *ferramentas] if ferramentas else [])
     esforco = ESFORCO.get(tarefa)
     modelo = MODELO.get(tarefa) if os.environ.get("DARKOPS_MODELO_POR_TAREFA", "1") != "0" else None
+    from . import muse
+    from .custos import registrar  # anota o custo e devolve o processo com só o texto da resposta em stdout
     from .sistema import env_sem_segredos
-    rodar = lambda extra: subprocess.run(args + extra, input=pedido, cwd=config.RAIZ, capture_output=True,  # noqa: E731
-                                         text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                                         env=env_sem_segredos())
-    proc = rodar((["--effort", esforco] if esforco else []) + (["--model", modelo] if modelo else []))
+    env_claude = env_sem_segredos()
+    base = ["--effort", esforco] if esforco else []
+    extra = base + (["--model", modelo] if modelo else [])
+    rodar = lambda extra, env=env_claude: subprocess.run(  # noqa: E731
+        args + extra, input=pedido, cwd=config.RAIZ, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=timeout, env=env)
+    # reserva do Muse (muse.py): depois de um limite, vai direto à Meta até o Claude liberar; se a Meta falhar,
+    # tenta o Claude, e o resultado dele (até o limite) é o que volta, como antes da reserva
+    aviso = ""
+    if muse.pronto() and muse.claude_no_limite():
+        tentativa = rodar(extra, muse.ambiente(env_claude))
+        if _deu_certo(tentativa):
+            return registrar(tentativa, tarefa, "muse")
+        aviso = _aviso_muse(tentativa)
+        muse.limpar_limite()
+    proc = rodar(extra)
     if modelo and proc.returncode != 0 and not bateu_limite(proc) and "model" in (proc.stderr + proc.stdout).lower():
-        proc = rodar(["--effort", esforco] if esforco else [])  # modelo indisponível no plano: usa o padrão
+        proc = rodar(base)  # modelo indisponível no plano: usa o padrão
     if proc.returncode != 0 and "unknown option" in (proc.stderr or "").lower():  # Claude Code antigo
         args[:] = [x for x in args if x not in ("--setting-sources", "project,local")]
         proc = rodar([])
-    from .custos import registrar
-    return registrar(proc, tarefa)  # anota o custo e devolve o processo com só o texto da resposta em stdout
+    limite = _limite_de_verdade(proc)
+    if limite and muse.pronto():
+        muse.marcar_limite(limite.volta)
+        if not aviso:
+            tentativa = rodar(extra, muse.ambiente(env_claude))
+            if _deu_certo(tentativa):
+                return registrar(tentativa, tarefa, "muse")
+            aviso = _aviso_muse(tentativa)
+    if aviso:
+        proc = subprocess.CompletedProcess(proc.args, proc.returncode, proc.stdout, (proc.stderr or "") + aviso)
+    return registrar(proc, tarefa)
+
+
+def _resposta(proc: subprocess.CompletedProcess) -> dict:
+    try:
+        dados = json.loads(proc.stdout or "")
+    except ValueError:
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def _deu_certo(proc: subprocess.CompletedProcess) -> bool:
+    return proc.returncode == 0 and not _resposta(proc).get("is_error")
+
+
+def _limite_de_verdade(proc: subprocess.CompletedProcess) -> LimiteClaude | None:
+    """O limite do plano, e não um roteiro que fala de "rate limit" e terminou bem."""
+    if proc.returncode == 0 and not _resposta(proc).get("is_error"):
+        return None
+    return bateu_limite(proc)
+
+
+def _aviso_muse(proc: subprocess.CompletedProcess) -> str:
+    from .seguranca import ocultar
+    motivo = " ".join(((proc.stderr or "") + " " + str(_resposta(proc).get("result") or proc.stdout or "")).split())
+    return f"\nreserva do Muse falhou: {ocultar(motivo)[-300:] or f'código {proc.returncode}'}"
 
 
 E_SE = ("Formato \"O que acontece se...?\" (seção 3e da skill /escrever-roteiro): o título e o gancho são uma "
@@ -584,7 +633,7 @@ def retomar_adiada(perfil) -> bool:
 
 
 def em_segundo_plano(perfil, quantidade: int, tema: str = "", serie: dict | None = None) -> list[str]:
-    """Dispara a leva num processo separado e volta na hora (o n8n não fica esperando horas).
+    """Dispara a leva num processo separado e volta na hora (o agendador não fica esperando horas).
     Com a configuração do canal incompleta, só guarda a leva e devolve o que falta."""
     from .cortes import canal_de_cortes
     if canal_de_cortes(perfil.dados):
@@ -594,7 +643,7 @@ def em_segundo_plano(perfil, quantidade: int, tema: str = "", serie: dict | None
         _adiar(perfil, quantidade, tema, serie=serie)
         return faltam
     log =(perfil.controle / "leva-ultima.log").open("w", encoding="utf-8")
-    # Windows: grupo próprio e sem console; macOS e Linux: sessão própria. Assim a leva continua se o n8n fechar.
+    # Windows: grupo próprio e sem console; macOS e Linux: sessão própria. Assim a leva continua se o agendador fechar.
     destacar = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS} \
         if os.name == "nt" else {"start_new_session": True}
     tema_args = ["--tema", tema] if tema else []  # lista de argumentos: o tema nunca passa pelo cmd.exe

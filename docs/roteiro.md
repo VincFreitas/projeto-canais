@@ -47,6 +47,9 @@ Um arquivo por vídeo em `roteiros/`. O comando `.\dark.ps1 produzir roteiros\<a
 | `idioma` / `mercado` | não | Língua da narração (`pt`, `en`, `es`...) e público (`pt-BR`, `en-US`, `es-MX`...; lista em `python -m darkops mercados`). A leva grava os dois a partir do perfil; o `mercado` define a língua informada ao YouTube |
 | `formato` | sim | `longo` (1920x1080) ou `vertical` (1080x1920: Shorts, TikTok, Reels, Kwai) |
 | `cenas[].texto` | sim | Narração. Cada cena vira um trecho com um visual; 8 a 15 s por cena mantém o ritmo |
+| `loop` | não | `true` termina o vídeo em loop: o último 0,4 s funde no primeiro quadro e o som acaba num fade curto (`render.emendar_loop`), e a última frase deve se completar com a primeira. Sem o campo, vale o fim do vídeo do canal (`gancho_final: loop`). Só no vertical |
+| `cenas[].audio` com `narracao_gravada` | não | A sua gravação lendo o roteiro, cortada por cena (`narracao-gravada <roteiro> <gravação>` ou o cartão "Narrar com a sua voz" do vídeo). O faster-whisper do PC acha cada palavra, os trechos de 3 ou mais palavras que não estão no roteiro saem do áudio, e `--remover` volta para a voz do canal |
+| `pronuncia` / `cenas[].pronuncia` | não | Como a voz deve falar um trecho, sem mudar a legenda: `{"1839": "mil oitocentos e trinta e nove", "NASA": "Nasa", "km/h": "quilômetros por hora"}`. A do roteiro vale em todas as cenas, e a da cena ganha dela. Troca só o trecho inteiro, com as maiúsculas iguais. A legenda, a camada e a Prancha mostram o texto original no tempo da fala, e a auditoria conta o tamanho pelo que a voz fala e avisa a troca que não acha o trecho |
 | `cenas[].visual` | não | Busca no Pexels, **em inglês** (ex.: `abandoned hospital corridor`) |
 | `cenas[].arquivo` | não | Imagem ou vídeo próprio (caminho relativo ao roteiro). Tem prioridade sobre o Pexels |
 | `cenas[].capitulo` | não | Nome do capítulo do YouTube. Precisa de 3 ou mais, e a 1ª cena deve ter um |

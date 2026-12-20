@@ -241,7 +241,7 @@ def passos(dados: dict, perfil=None) -> list[dict]:
     lista.append({
         "id": "azure", "titulo": "Microsoft (voz grátis do Azure)", "vale": "uma vez, para todos os canais (opcional)",
         "feito": bool(env.get("AZURE_SPEECH_KEY")),
-        "texto": "Opcional: sem ela, a voz usa o Edge. Crie a conta da Microsoft e a conta grátis do Azure; "
+        "texto": "Opcional: sem ela, a narração sai pelo Kokoro, no seu PC, mais robótica. Crie a conta da Microsoft e a conta grátis do Azure; "
                  "depois o botão \"Entrar com a Microsoft\" cria a chave da voz no nível grátis.",
         "nomes": [],
         "links": [("Criar a conta da Microsoft", "https://signup.live.com/"),

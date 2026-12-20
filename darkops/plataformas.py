@@ -133,7 +133,7 @@ def pendencias(perfil=None) -> list[Etapa]:
 
 
 def base() -> list[Etapa]:
-    """Peças comuns a todas as plataformas (voz, imagens, perfil e n8n), tiradas do diagnóstico."""
+    """Peças comuns a todas as plataformas (voz, imagens, perfil e agendador), tiradas do diagnóstico."""
     from .instalacao import diagnostico
     por_plataforma = ("YouTube do perfil", "Instagram do perfil", "App OAuth do Google")
     return [Etapa(item, pronto, fazer) for item, pronto, fazer in diagnostico() if not item.startswith(por_plataforma)]

@@ -25,14 +25,15 @@ SUGESTOES = PASTA / "sugestoes.json"
 MAX = 8
 LICENCA_PROIBIDA = re.compile(r"non.?commercial|n[ãa]o.?comercial|\bNC\b|research.only|proprietary|propriet", re.I)
 
-PROJETO = """O Projeto Canais é um app aberto (Python 3.13, Flask local, n8n, Claude Code) que produz e publica vídeos
+PROJETO = """O Projeto Canais é um app aberto (Python 3.13, Flask local, Claude Code) que produz e publica vídeos
 curtos sem rosto (YouTube Shorts e Instagram Reels) em português do Brasil e outras línguas. Partes:
 - roteiro escrito pelo Claude Code com fatos checados; pesquisa de nicho com yt-dlp e transcrição local (faster-whisper);
 - voz: Kokoro-82M local, Edge TTS, Piper, Chatterbox pt-BR, Azure, ElevenLabs, Gemini e Google Chirp;
-- animação: HyperFrames (HTML + GSAP renderizado em MP4), palco 3D em three.js no Chromium do Playwright, "Prancha de
-  Campo" (desenho técnico em SVG que se desenha sozinho), ffmpeg para juntar e mixar;
-- imagens livres (Pexels, Pixabay, NASA), música CC0, efeitos sonoros CC0 do Openverse/Freesound;
-- publicação pelas APIs oficiais (YouTube Data API, Instagram Graph API), agenda no n8n ou no GitHub Actions;
+- animação: renderizador próprio (HTML + GSAP capturado quadro a quadro no Chromium, em MP4), palco 3D em three.js
+  no Chromium do Playwright, "Prancha de Campo" (desenho técnico em SVG que se desenha sozinho), ffmpeg para juntar
+  e mixar;
+- imagens livres (Pexels, Pixabay, NASA), música CC0, efeitos sonoros sintetizados pelo próprio app;
+- publicação pelas APIs oficiais (YouTube Data API, Instagram Graph API), agenda própria no PC (Agendador de Tarefas, cron ou launchd) ou no GitHub Actions;
 - roda em qualquer PC, sem placa de vídeo boa; custo zero é a regra."""
 
 

@@ -94,13 +94,6 @@ def cmd_vozes_amostras(a):
         print(f"  falhou: {f}")
 
 
-def cmd_efeitos_baixar(a):
-    from .efeitos import PASTA, baixar
-    for tipo, n in baixar(a.por_tipo).items():
-        print(f"{tipo:<8} {n} som(ns) CC0")
-    print(f"banco em {PASTA} (licenças em licencas.csv)")
-
-
 def cmd_autorizar_youtube(a):
     from .publicar import autorizar_youtube, canal
     arquivo = autorizar_youtube(analytics=getattr(a, "analytics", False), comentarios=getattr(a, "comentarios", False))
@@ -114,7 +107,7 @@ def cmd_autorizar_youtube(a):
 
 
 def _resultado(dados: dict) -> None:
-    """Última linha da saída, lida pelo workflow do n8n."""
+    """Última linha da saída, lida pelo agendador (e pelo workflow do n8n da nuvem)."""
     print("RESULTADO " + json.dumps(dados, ensure_ascii=False), flush=True)
 
 
@@ -267,7 +260,7 @@ def cmd_fila_proximo(_):
 
 
 def cmd_perfis_ativos(a):
-    """Perfis com postagem ligada. Com --na-hora (gatilho de 30 em 30 minutos do n8n, ou a agenda da nuvem), só os
+    """Perfis com postagem ligada. Com --na-hora (a agenda da nuvem; no PC, o agendador faz a mesma conta), só os
     que acabaram de chegar a um horário de postagem no fuso do seu mercado (12:00 em Nova York, 12:00 em Lisboa...)."""
     from .nuvem import slot_pendente
     from .perfis import listar
@@ -447,6 +440,24 @@ def cmd_descricao(a):
         print(f"  aviso: {aviso}")
 
 
+def cmd_narracao_gravada(a):
+    from .entrada import gravar_narracao, remover_narracao
+    from .perfis import carregar
+    roteiro = Path(a.roteiro).resolve()
+    if a.remover:
+        print(f"{remover_narracao(roteiro)} cenas voltaram para a voz do canal")
+        return
+    if not a.audio:
+        raise SystemExit("informe a gravação (ou --remover)")
+    r = gravar_narracao(roteiro, Path(a.audio).resolve(), carregar().dados.get("idioma", "pt"))
+    print(f"narração gravada em {r['cenas']} cenas ({r['duracao_s']:.0f} s); {r['cobertura']:.0%} das palavras do roteiro "
+          "foram achadas na gravação")
+    for s in r["sobras"][:8]:
+        print(f"  tirei um trecho que não está no roteiro, em {s['inicio']:.1f} s: {s['texto']}")
+    if r["reaprovar"]:
+        print("  o vídeo estava aprovado: gere a prévia e aprove de novo")
+
+
 def cmd_abrir(_):
     from .app import abrir
     abrir()
@@ -612,8 +623,8 @@ def cmd_mcp(_):
 
 
 def cmd_mcp_configurar(a):
-    """Grava a configuração do servidor MCP para Claude Code, Cursor, VS Code/Copilot e Gemini CLI (e, com
-    --usuario, Codex e Windsurf). --mostrar só imprime o bloco para colar em outro cliente."""
+    """Grava a configuração do servidor MCP para Claude Code, Cursor, VS Code/Copilot, Gemini CLI e Codex (e, com
+    --usuario, também no ~/.codex e no Muse Code). --mostrar só imprime o bloco para colar em outro cliente."""
     from .mcp_servidor import configurar, trecho
     if a.mostrar:
         print(trecho())
@@ -694,6 +705,7 @@ def cmd_prancha_escrever(a):
     ok = [escrever(perfil, Path(r), refazer=a.refazer) for r in a.roteiros]
     sys.exit(0 if all(ok) else 1)
 
+
 def cmd_ilustrar(a):
     """Desenha as cenas com 'ilustracao' de um roteiro pelo motor próprio, para conferir antes de produzir."""
     from PIL import Image
@@ -760,7 +772,7 @@ def cmd_estatisticas(_):
 
 
 def cmd_comentarios(a):
-    """Coleta e triagem dos comentários; com --todos, cada perfil ativo (o n8n roda a cada 3 horas)."""
+    """Coleta e triagem dos comentários; com --todos, cada perfil ativo (o agendador roda a cada 3 horas)."""
     import os
     from . import comentarios
     from .perfis import carregar, listar
@@ -811,9 +823,25 @@ def cmd_conferir(a):
     salvar(resultado, perfil)
 
 
-def cmd_n8n_workflow(a):
-    from .instalacao import gerar_workflow
-    gerar_workflow(importar=a.importar)
+def cmd_agendador(a):
+    """O agendador próprio (agendador.py), no lugar do n8n."""
+    from . import agendador
+    if a.instalar:
+        print(f"agendador instalado: {agendador.instalar()} (a cada {agendador.A_CADA_MIN} min, sem janela)")
+    elif a.remover:
+        print("tarefa do sistema removida" if agendador.remover() else "não havia tarefa do sistema")
+    elif a.trocar_n8n:
+        for feito in agendador.trocar_n8n(forcar_horario=a.forcar_horario):
+            print(feito)
+        print("pronto: o agendador do Projeto Canais posta neste PC no lugar do n8n")
+    elif a.rodada:
+        r = agendador.rodar(a.rodada, forcar=True)
+        print(f"{a.rodada}: {r.get('resultado')} · {r.get('texto', '')}")
+    elif a.rodar:
+        for nome, r in agendador.rodar_vencidas():
+            print(f"{nome}: {r.get('resultado')} · {r.get('texto', '')}")
+    else:
+        print(json.dumps(agendador.situacao(), ensure_ascii=False, indent=2))
 
 
 def cmd_estudio(a):
@@ -913,7 +941,7 @@ def cmd_registrar_falha(a):
 
 
 def cmd_aprender(a):
-    """O n8n roda todo dia: cada canal ativo com 14 vídeos novos no ar há 2 dias tem o ciclo analisado e ajustado."""
+    """O agendador roda todo dia às 20h: cada canal ativo com 14 vídeos novos no ar há 2 dias tem o ciclo analisado e ajustado."""
     from . import aprendizado
     from .perfis import carregar, listar
     perfis = [carregar()] if a.perfil_unico or a.forcar else [p for p in listar() if p.dados.get("ativo")]
@@ -962,7 +990,7 @@ def cmd_conectar_azure(_):
 
 def cmd_instalar_apps(a):
     from . import apps
-    falhas = apps.instalar_tudo(claude=not a.sem_claude, n8n=not a.sem_n8n, logon=not a.sem_logon)
+    falhas = apps.instalar_tudo(claude=not a.sem_claude, agendador=not a.sem_agendador)
     if falhas:
         raise SystemExit(f"falhou: {', '.join(falhas)} (rode de novo: python -m darkops instalar-apps)")
     print("Programas prontos. Fica com você só o que é conta: o login do Claude Code (rode: claude) e as chaves e "
@@ -985,9 +1013,6 @@ def cmd_whatsapp(a):
     elif a.acao == "versao":
         print("aviso da versão nova enviado" if whatsapp.avisar_versao() else
               "nenhuma versão nova para avisar (ou guardada até a próxima mensagem do dono)")
-    elif a.acao == "n8n":
-        from .instalacao import gerar_workflow_whatsapp
-        gerar_workflow_whatsapp(importar=True)
     else:
         estado = whatsapp.ler_estado()
         print(json.dumps({"situacao": whatsapp.situacao(), "recebe_comandos": whatsapp.recebe_comandos(),
@@ -996,7 +1021,7 @@ def cmd_whatsapp(a):
 
 
 def cmd_whatsapp_receber(a):
-    """Chamado pelo n8n quando chega uma mensagem (o porteiro já conferiu a assinatura da Meta)."""
+    """Chamado pelo porteiro quando chega uma mensagem (ele já conferiu a assinatura da Meta)."""
     import re as _re
     from . import whatsapp
     if a.arquivo == "verificar":
@@ -1048,7 +1073,7 @@ def criar_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("perfis", help="lista os perfis")
     s.set_defaults(fn=cmd_perfis)
 
-    s = sub.add_parser("perfis-ativos", help="perfis com postagem ligada (saída JSON para o n8n)")
+    s = sub.add_parser("perfis-ativos", help="perfis com postagem ligada (saída JSON para a nuvem)")
     s.add_argument("--na-hora", action="store_true", help="só os que chegaram agora a um horário (fuso do mercado)")
     s.set_defaults(fn=cmd_perfis_ativos)
 
@@ -1086,6 +1111,12 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("--refazer", action="store_true", help="escreve de novo mesmo se já houver descrição")
     s.set_defaults(fn=cmd_descricao)
 
+    s = sub.add_parser("narracao-gravada", help="usa a sua gravação lendo o roteiro como narração (faster-whisper no PC)")
+    s.add_argument("roteiro", help="roteiro JSON da fila")
+    s.add_argument("audio", nargs="?", help="a gravação do roteiro inteiro, lido na ordem (mp3, wav, m4a, webm...)")
+    s.add_argument("--remover", action="store_true", help="volta o roteiro para a voz do canal")
+    s.set_defaults(fn=cmd_narracao_gravada)
+
     s = sub.add_parser("conferir", help="confere o vídeo pronto: tela preta, silêncio, volume, duração e resolução")
     s.add_argument("video", help="arquivo MP4 pronto (saida/...)")
     s.set_defaults(fn=cmd_conferir)
@@ -1098,9 +1129,18 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true", help="saída em JSON (para agentes de IA e scripts)")
     s.set_defaults(fn=cmd_progresso)
 
-    s = sub.add_parser("n8n-workflow", help="gera n8n/workflow.json para esta pasta (e importa com --importar)")
-    s.add_argument("--importar", action="store_true", help="importa no n8n (vale depois de reiniciar o n8n)")
-    s.set_defaults(fn=cmd_n8n_workflow)
+    s = sub.add_parser("agendador", help="agendador próprio: postagem 12h/19h, comentários, aprendizado e rotinas "
+                                         "(sem opção: mostra a situação)")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--rodar", action="store_true", help="uma passada: roda o que venceu (tarefa do sistema e Estúdio)")
+    g.add_argument("--rodada", choices=["postagem", "comentarios", "aprender", "rotinas", "whatsapp"],
+                   help="roda uma rodada agora (teste da postagem: com DARKOPS_SIMULAR=1)")
+    g.add_argument("--instalar", action="store_true", help="instala a tarefa do sistema (roda com o Estúdio fechado)")
+    g.add_argument("--remover", action="store_true", help="tira a tarefa do sistema")
+    g.add_argument("--trocar-n8n", action="store_true",
+                   help="instala a tarefa, desliga o n8n antigo e tira o início automático dele (longe das 12h e 19h)")
+    s.add_argument("--forcar-horario", action="store_true", help=argparse.SUPPRESS)
+    s.set_defaults(fn=cmd_agendador)
 
     s = sub.add_parser("estudio", help="abre o Estúdio (painel local no navegador)")
     s.add_argument("--porta", type=int, default=8765, help="porta local (padrão: 8765)")
@@ -1152,10 +1192,6 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("prefixo", nargs="?", default="pt-BR", help="começo do código da voz (padrão: pt-BR)")
     s.set_defaults(fn=cmd_vozes)
 
-    s = sub.add_parser("efeitos-baixar", help="baixa efeitos sonoros CC0 do Openverse para assets/efeitos")
-    s.add_argument("--por-tipo", type=int, default=6, help="quantos efeitos por tipo de som (padrão: 6)")
-    s.set_defaults(fn=cmd_efeitos_baixar)
-
     s = sub.add_parser("comparar-vozes", help="gera o mesmo trecho em cada motor de voz para ouvir lado a lado")
     s.add_argument("--texto", help="trecho a narrar (padrão: um texto de exemplo)")
     s.set_defaults(fn=cmd_comparar_vozes)
@@ -1191,7 +1227,7 @@ def criar_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_autorizar_youtube)
 
     s = sub.add_parser("comentarios", help="busca os comentários novos, classifica pela IA e rascunha respostas")
-    s.add_argument("--todos", action="store_true", help="todos os perfis ativos (o que o n8n roda)")
+    s.add_argument("--todos", action="store_true", help="todos os perfis ativos (o que o agendador roda)")
     s.add_argument("--sem-ia", action="store_true", help="só busca, sem classificar nem responder")
     s.set_defaults(fn=cmd_comentarios)
 
@@ -1226,9 +1262,9 @@ def criar_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_atualizar)
 
     s = sub.add_parser("atualizar-dependencias",
-                       help="verifica (e atualiza) tudo de terceiros: Python, n8n, Node, HyperFrames, Claude Code...")
+                       help="verifica (e atualiza) tudo de terceiros: Python, Node, GSAP, Claude Code...")
     s.add_argument("--aplicar", action="store_true", help="instala as versões novas (com conferência e volta)")
-    s.add_argument("--itens", nargs="*", help="só estes ids (py:yt-dlp, n8n, node, npm:gsap, claude...)")
+    s.add_argument("--itens", nargs="*", help="só estes ids (py:yt-dlp, node, npm:gsap, claude...)")
     s.add_argument("--json", action="store_true", help="saída em JSON")
     s.set_defaults(fn=cmd_atualizar_dependencias)
 
@@ -1238,7 +1274,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("rotinas", help="rotinas automáticas (integridade, atualizações, ferramentas novas)")
     s.add_argument("--rodar", choices=["integridade", "atualizacoes", "ferramentas", "vitrine"], help="roda uma rotina agora")
-    s.add_argument("--vencidas", action="store_true", help="roda só as que passaram do prazo (o n8n usa)")
+    s.add_argument("--vencidas", action="store_true", help="roda só as que passaram do prazo (o agendador usa)")
     s.set_defaults(fn=cmd_rotinas)
 
     s = sub.add_parser("vitrine", help="números reais do canal de teste do autor no README e no site, no GitHub")
@@ -1257,7 +1293,7 @@ def criar_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_mcp)
 
     s = sub.add_parser("mcp-configurar", help="grava a configuração do servidor MCP para cada agente de IA")
-    s.add_argument("--usuario", action="store_true", help="também no Codex e no Windsurf (pasta do usuário)")
+    s.add_argument("--usuario", action="store_true", help="também no Codex e no Muse Code (pasta do usuário)")
     s.add_argument("--mostrar", action="store_true", help="só mostra o bloco para colar em outro cliente")
     s.set_defaults(fn=cmd_mcp_configurar)
 
@@ -1333,7 +1369,7 @@ def criar_parser() -> argparse.ArgumentParser:
     s.add_argument("roteiro", help="roteiro JSON com o vídeo vertical produzido")
     s.set_defaults(fn=cmd_publicar_instagram)
 
-    s = sub.add_parser("fila-proximo", help="próximo roteiro aprovado da fila do perfil (saída JSON para o n8n)")
+    s = sub.add_parser("fila-proximo", help="próximo roteiro aprovado da fila do perfil (saída JSON para o agendador)")
     s.set_defaults(fn=cmd_fila_proximo)
 
     s = sub.add_parser("fila-produzir", help="produz um roteiro e devolve o vídeo em JSON")
@@ -1362,25 +1398,27 @@ def criar_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("conectar-azure", help="login na Microsoft; cria o recurso de voz grátis (F0) e salva a chave")
     s.set_defaults(fn=cmd_conectar_azure)
 
-    s = sub.add_parser("instalar-apps", help="instala sozinho o Node.js, o n8n e o Claude Code (na pasta do projeto)")
+    s = sub.add_parser("instalar-apps", help="instala sozinho o Node.js, o Claude Code e o agendador da postagem "
+                                             "(na pasta do projeto)")
     s.add_argument("--sem-claude", action="store_true", help="não instala o Claude Code")
-    s.add_argument("--sem-n8n", action="store_true", help="não instala o n8n")
-    s.add_argument("--sem-logon", action="store_true", help="não liga o n8n junto com o Windows")
+    s.add_argument("--sem-agendador", "--sem-logon", dest="sem_agendador", action="store_true",
+                   help="não instala a tarefa do sistema do agendador (a postagem fica só com o Estúdio aberto)")
+    s.add_argument("--sem-n8n", action="store_true", help=argparse.SUPPRESS)  # o n8n não é mais instalado (2026-11-18)
     s.set_defaults(fn=cmd_instalar_apps)
 
     s = sub.add_parser("aprender-desfazer", help="volta as mudanças da última análise automática")
     s.set_defaults(fn=cmd_aprender_desfazer)
 
-    s = sub.add_parser("whatsapp", help="WhatsApp do dono: testar, status, resumo, versao (avisa a versão nova) ou n8n (importa o workflow de comandos)")
-    s.add_argument("acao", choices=["testar", "status", "resumo", "versao", "n8n"], nargs="?", default="status", help="o que fazer (padrão: status)")
+    s = sub.add_parser("whatsapp", help="WhatsApp do dono: testar, status, resumo ou versao (avisa a versão nova)")
+    s.add_argument("acao", choices=["testar", "status", "resumo", "versao"], nargs="?", default="status", help="o que fazer (padrão: status)")
     s.set_defaults(fn=cmd_whatsapp)
 
-    s = sub.add_parser("whatsapp-receber", help="processa uma mensagem recebida do WhatsApp (chamado pelo n8n)")
+    s = sub.add_parser("whatsapp-receber", help="processa uma mensagem recebida do WhatsApp (chamado pelo porteiro)")
     s.add_argument("--arquivo", required=True, help="nome do arquivo em dados/whatsapp/entrada/")
     s.set_defaults(fn=cmd_whatsapp_receber)
 
     s = sub.add_parser("registrar-falha", help="anota um erro do workflow em controle/falhas.log")
-    s.add_argument("--etapa", required=True, help="nome do nó do n8n que falhou")
+    s.add_argument("--etapa", required=True, help="etapa da postagem que falhou (Produzir vídeo, Publicar no YouTube...)")
     s.add_argument("--mensagem", required=True, help="mensagem de erro (passa por ocultar)")
     s.set_defaults(fn=cmd_registrar_falha)
     return p

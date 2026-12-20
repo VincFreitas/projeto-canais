@@ -3,15 +3,15 @@
 """Rotina de atualizações de tudo o que é de terceiros (todo dia; `python -m darkops atualizar-dependencias`).
 
 Confere e aplica sozinha (decisão do dono em 2026-11-12, no lugar do "avisa e o dono aplica" do mesmo dia): cada grupo
-é atualizado, o app é conferido de verdade (testes, importação de todo o código, imagem, Chromium do palco, uma cena do
-HyperFrames, o n8n de pé) e o que quebrar volta para a versão anterior e fica marcado como recusado até sair outra
+é atualizado, o app é conferido de verdade (testes, importação de todo o código, imagem, Chromium do palco, uma cena da
+camada animada pelo renderizador próprio) e o que quebrar volta para a versão anterior e fica marcado como recusado até sair outra
 versão. Nada roda com vídeo sendo feito nem perto de um horário de postagem. Falha de segurança conhecida aparece em
 destaque até ser corrigida.
 
-Confere: pacotes Python do projeto e do ambiente de voz local, n8n (só dentro da mesma versão principal), HyperFrames
-e GSAP, Node.js (dentro da LTS do projeto, com o aviso de versão de segurança do nodejs.org), o Python em si (fim do
-suporte pelo endoflife.date), Claude Code, o Chromium do palco (vem com o pacote playwright), o ffmpeg do HyperFrames
-(build do BtbN), o desenho no PC (stable-diffusion.cpp) e as ações do GitHub usadas pela nuvem."""
+Confere: pacotes Python do projeto e do ambiente de voz local, GSAP e Three.js do web/, Node.js (dentro da LTS do projeto, com o aviso de versão de segurança do nodejs.org), o Python em si (fim do
+suporte pelo endoflife.date), Claude Code, o Chromium do palco (vem com o pacote playwright), o desenho no PC (stable-diffusion.cpp) e as ações do GitHub usadas pela nuvem. O n8n saiu da lista
+em 2026-11-18: a postagem do PC é do agendador próprio (agendador.py). O HyperFrames e o ffmpeg dele saíram no mesmo
+dia: o vídeo da animação é do renderizador próprio (renderizador.py)."""
 from __future__ import annotations
 
 import datetime as dt
@@ -107,39 +107,13 @@ def voz_local() -> list[dict]:
             for p in velhos if p["name"].lower() in principais]
 
 
-def n8n() -> list[dict]:
+def animacao() -> list[dict]:
+    """GSAP e Three.js do web/ (renderizador próprio, Prancha e palco 3D). A versão é a do package-lock.json do app (o
+    Dependabot do repositório público sobe); a rotina só põe o web/node_modules igual a ele."""
     from . import apps
-    from .instalacao import _n8n_cmd
-    npm, cmd = sistema.npm(), _n8n_cmd() or ""
-    if not npm or not cmd or not Path(cmd).exists():
-        return []
-    env = apps.env_node()
-    atual = (_rodar([cmd, "--version"], timeout=60, env=env).stdout.strip().splitlines() or ["?"])[-1]
-    faixa = f"n8n@^{atual.split('.')[0]}" if atual[:1].isdigit() else "n8n@latest"
-    linhas = _rodar([npm, "view", faixa, "version"], timeout=60, env=env).stdout.strip().splitlines()
-    nova = linhas[-1].split()[-1].strip("'") if linhas else ""
-    return [_item("n8n", "n8n", "automação", atual, nova if nova and nova != atual else None,
-                  obs="só dentro da mesma versão principal: a seguinte pode mudar os nós do workflow")]
-
-
-def hyperframes() -> list[dict]:
-    from .hyperframes import PASTA
-    npm = sistema.npm()
-    if not npm or not (PASTA / "package.json").exists():
-        return []
-    from . import apps
-    r = _rodar([npm, "outdated", "--json"], cwd=PASTA, env=apps.env_node(), timeout=120)
-    try:
-        velhos = json.loads(r.stdout or "{}")
-    except json.JSONDecodeError:
-        velhos = {}
-    itens = []
-    for nome in ("hyperframes", "gsap"):
-        info = velhos.get(nome) or {}
-        atual = info.get("current") or _versao_pacote_npm(PASTA, nome)
-        itens.append(_item(f"npm:{nome}", nome, "animação", atual, info.get("latest") if info.get("latest") != atual
-                           else None))
-    return itens
+    return [_item(f"npm:{nome}", nome, "animação", atual or "falta", quer if quer and atual != quer else None,
+                  obs="" if atual == quer else "a versão que o app pede (web/package-lock.json)")
+            for nome, (atual, quer) in apps.web_versoes().items() if quer]
 
 
 def _versao_pacote_npm(pasta: Path, nome: str) -> str:
@@ -258,23 +232,6 @@ def _github_ultima(repo: str) -> dict | None:
         return None
 
 
-def ffmpeg_hyperframes() -> list[dict]:
-    from .hyperframes import PASTA
-    exe = PASTA / "bin" / sistema.exe("ffmpeg")
-    if not exe.exists():
-        return []
-    instalado = dt.datetime.fromtimestamp(exe.stat().st_mtime, dt.timezone.utc)
-    ultima = _github_ultima("BtbN/FFmpeg-Builds")
-    nova = None
-    if ultima and ultima.get("published_at"):
-        publicado = dt.datetime.fromisoformat(ultima["published_at"].replace("Z", "+00:00"))
-        if (publicado - instalado).days > 90:
-            nova = f"build de {publicado:%d/%m/%Y}"
-    return [_item("ffmpeg-hf", "ffmpeg (HyperFrames)", "programa", f"build de {instalado:%d/%m/%Y}", nova,
-                  obs="baixe o ffmpeg e o ffprobe novos em github.com/BtbN/FFmpeg-Builds/releases para "
-                      "dados/apps/hyperframes-teste/bin", aplicavel=False)]
-
-
 def _sd_commit(pasta: Path) -> str:
     """O commit do sd-cli instalado (`sd-cli --version` diz "commit fd21ecf")."""
     try:
@@ -289,9 +246,6 @@ def _sd_pacote(release: dict, pasta: Path) -> dict | None:
     arquivos = {p.name.lower() for p in pasta.iterdir()} if pasta.exists() else set()
     motor = ("vulkan" if any("ggml-vulkan" in a for a in arquivos) else
              "cuda12" if any("ggml-cuda" in a for a in arquivos) else "cpu")
-    """O Z-Image (sd.cpp) virou opção desligada em 2026-11-18 (motor de ilustração próprio): só confere versão nova
-    quando ele está ligado (DARKOPS_IMAGEM_MOTOR=zimage ou "imagem_motor": "zimage" em algum canal)."""
-    from .ilustrador import zimage_ligado
     if sistema.WINDOWS:
         quer = [f"bin-win-{motor}-x64"]
     elif sistema.MACOS:
@@ -307,6 +261,9 @@ def _sd_pacote(release: dict, pasta: Path) -> dict | None:
 
 
 def sd_cpp() -> list[dict]:
+    """O Z-Image (sd.cpp) virou opção desligada em 2026-11-18 (motor de ilustração próprio): só confere versão nova
+    quando ele está ligado (DARKOPS_IMAGEM_MOTOR=zimage ou "imagem_motor": "zimage" em algum canal)."""
+    from .ilustrador import zimage_ligado
     pasta = config.MODELOS / "sd"
     if not (pasta / sistema.exe("sd-cli")).exists() or not zimage_ligado():
         return []
@@ -340,8 +297,8 @@ def acoes_github() -> list[dict]:
 
 def verificar(falhas_python: dict[str, list[str]] | None = None) -> list[dict]:
     itens = []
-    for parte in (lambda: python_pacotes(falhas_python), voz_local, n8n, hyperframes, node, python, claude_code,
-                  ffmpeg_hyperframes, sd_cpp, acoes_github):
+    for parte in (lambda: python_pacotes(falhas_python), voz_local, animacao, node, python, claude_code,
+                  sd_cpp, acoes_github):
         try:
             itens += parte()
         except Exception as erro:  # noqa: BLE001 — uma fonte fora do ar não derruba a lista toda
@@ -355,7 +312,7 @@ def verificar(falhas_python: dict[str, list[str]] | None = None) -> list[dict]:
 RECUSADAS = config.RAIZ / "dados" / "rotinas" / "recusadas.json"
 PYTHON_PRONTO = config.RAIZ / "dados" / "apps" / "instaladores" / "python-pronto.json"
 # comandos do app que podem rodar junto com a atualização (o resto é vídeo, publicação ou leva: espera)
-LIVRES = {"estudio", "abrir", "mcp", "rotinas", "atualizar-dependencias", "integridade", "ferramentas-buscar",
+LIVRES = {"estudio", "abrir", "mcp", "rotinas", "agendador", "atualizar-dependencias", "integridade", "ferramentas-buscar",
           "diagnostico", "progresso", "vitrine"}
 
 _CONFERIR_PYTHON = r'''
@@ -498,9 +455,6 @@ def _depois_python(lote: list[dict]) -> None:
     if "playwright" in nomes:  # cada versão do playwright usa o seu Chromium
         _rodar([sys.executable, "-m", "playwright", "install", "chromium"], timeout=1800,
                env={**os.environ, **apps.env_playwright()})
-    if "imageio-ffmpeg" in nomes:  # a cópia do ffmpeg do projeto ao lado do HyperFrames é refeita no próximo uso
-        from .hyperframes import PASTA
-        (PASTA / "bin-x264" / sistema.exe("ffmpeg")).unlink(missing_ok=True)
 
 
 def _aplicar_python(itens: list[dict]) -> None:
@@ -530,11 +484,11 @@ def _aplicar_voz(itens: list[dict]) -> None:
     _em_grupo(itens, subir, lambda lote: _pip(python, *[f"{i['nome']}=={i['atual']}" for i in lote]), conferir)
 
 
-# --- animação (Node, HyperFrames e GSAP) ---
+# --- animação (Node, GSAP e Three.js do web/, renderizador próprio) ---
 
 def conferir_animacao() -> list[str]:
-    """Uma cena de 1,5 s pela camada do HyperFrames de verdade (Node, GSAP, Chromium e ffmpeg), num Python novo: este
-    processo pode estar com pacotes velhos na memória depois de um `pip install` (o imageio-ffmpeg, por exemplo)."""
+    """Uma cena de 1,5 s pela camada animada de verdade (GSAP do web/, Chromium, renderizador próprio e ffmpeg), num
+    Python novo: este processo pode estar com pacotes velhos na memória depois de um `pip install`."""
     r = _rodar([sys.executable, "-c", "import json; from darkops import terceiros; "
                 "print(json.dumps(terceiros._conferir_animacao_aqui()))"], timeout=900, cwd=config.RAIZ)
     try:
@@ -548,38 +502,45 @@ def _conferir_animacao_aqui() -> list[str]:
 
     import imageio_ffmpeg
 
-    from . import hyperframes
-    if not hyperframes.disponivel():
-        return ["HyperFrames incompleto"]
-    with tempfile.TemporaryDirectory(prefix="conferir-hf-") as tmp:
+    from . import camada
+    if not camada.disponivel():
+        return ["camada animada incompleta (GSAP do web/ ou Chromium do projeto)"]
+    with tempfile.TemporaryDirectory(prefix="conferir-camada-") as tmp:
         base, saida = Path(tmp) / "base.mp4", Path(tmp) / "saida.mp4"
         _rodar([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-f", "lavfi", "-i", "color=c=0x202020:s=540x960:d=1.5:r=30",
                 "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1.5", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-shortest", base], timeout=120)
         palavras = [{"texto": "conferindo", "inicio": 0.1, "fim": 0.7}, {"texto": "animação.", "inicio": 0.8, "fim": 1.4}]
         try:
-            hyperframes.cena(base, palavras, 1.5, 540, 960, 2, saida, semente="conferir")
+            camada.cena(base, palavras, 1.5, 540, 960, 2, saida, semente="conferir")
         except Exception as erro:  # noqa: BLE001
-            return [f"cena do HyperFrames: {_ultima_linha(str(erro))}"]
-        return [] if saida.exists() and saida.stat().st_size > 1000 else ["cena do HyperFrames sem vídeo"]
+            return [f"cena da camada animada: {_ultima_linha(str(erro))}"]
+        return [] if saida.exists() and saida.stat().st_size > 1000 else ["cena da camada animada sem vídeo"]
+
+
+def _conferir_npm() -> list[str]:
+    """O npm do Node do projeto responde (é ele que põe o GSAP e o Three.js em web/)."""
+    from . import apps
+    npm = sistema.npm()
+    if not npm:
+        return ["sem npm"]
+    r = _rodar([npm, "--version"], timeout=120, env=apps.env_node())
+    return [] if r.returncode == 0 and r.stdout.strip() else [f"npm --version: {_ultima_linha(r.stderr)}"]
 
 
 def _aplicar_node(item: dict) -> None:
-    """Node novo na mesma LTS: o atual fica guardado ao lado e volta se a animação ou o n8n quebrarem."""
+    """Node novo na mesma LTS: o atual fica guardado ao lado e volta se o npm (que põe o web/ em dia) quebrar."""
     from . import app, apps
-    ligado = app.n8n_ligado()
-    antes = set(conferir_animacao())  # antes de fechar o n8n: um erro aqui não deixa a postagem sem ele
-    if ligado and not app.parar_n8n():  # o n8n roda neste Node: sem fechar, a pasta não pode ser trocada
-        item["resultado"] = "fica para depois: perto de um horário de postagem"
+    if app.n8n_ligado():  # PC que ainda posta pelo n8n antigo: ele roda neste Node e a pasta não pode ser trocada
+        item["resultado"] = "fica para depois: o n8n antigo ainda usa este Node (troque pelo agendador em Conexões)"
         return
+    antes = set(_conferir_npm())
     reserva = apps.NODE.with_name("node-anterior")
     shutil.rmtree(reserva, ignore_errors=True)
     try:
         if apps.NODE.exists():
             apps.NODE.rename(reserva)
     except OSError:  # algum programa ainda usa este Node: tenta de novo na próxima rodada, sem recusar a versão
-        if ligado:
-            app.ligar_n8n()
         item["resultado"] = "fica para depois: o Node está em uso por outro programa"
         return
     falhas = []
@@ -587,20 +548,13 @@ def _aplicar_node(item: dict) -> None:
         apps.instalar_node()
         versao = _rodar([apps.node_exe(), "--version"], timeout=30).stdout.strip()
         falhas = [f"node --version deu {versao or 'nada'}"] if versao != item["nova"] else []
-        falhas = falhas or sorted(set(conferir_animacao()) - antes)
-        if not falhas and ligado:
-            app.ligar_n8n()
-            falhas = [] if _esperar(app.n8n_ligado, 300) else ["o n8n não voltou a ligar no Node novo"]
+        falhas = falhas or sorted(set(_conferir_npm()) - antes)
     except (SystemExit, OSError, subprocess.SubprocessError) as erro:
         falhas = [str(erro)]
     if falhas:
-        if ligado:
-            app.parar_n8n(forcar=True)
         if reserva.exists():
             shutil.rmtree(apps.NODE, ignore_errors=True)
             reserva.rename(apps.NODE)
-        if ligado:
-            app.ligar_n8n()
         _desfeito(item, "; ".join(falhas))
         return
     shutil.rmtree(reserva, ignore_errors=True)
@@ -608,81 +562,24 @@ def _aplicar_node(item: dict) -> None:
 
 
 def _aplicar_npm(itens: list[dict]) -> None:
+    """Põe o web/node_modules igual ao package-lock.json do app (npm ci); se a animação quebrar, volta às versões que
+    estavam instaladas."""
     from . import apps
-    from .hyperframes import PASTA
-
-    def instalar(lote, campo):
-        return _rodar([sistema.npm(), "install", *[f"{i['nome']}@{i[campo]}" for i in lote], "--no-audit", "--no-fund"],
-                      cwd=PASTA, timeout=900, env=apps.env_node())
 
     def subir(lote):
-        r = instalar(lote, "nova")
+        r = _rodar([sistema.npm(), "ci", "--no-audit", "--no-fund"], cwd=apps.WEB, timeout=900, env=apps.env_node())
         return "" if r.returncode == 0 else f"npm: {_ultima_linha(r.stderr)}"
 
-    _em_grupo(itens, subir, lambda lote: instalar(lote, "atual"), conferir_animacao)
+    def voltar(lote):
+        antes = [f"{i['nome']}@{i['atual']}" for i in lote if _versao_tupla(i["atual"])]
+        if antes:
+            _rodar([sistema.npm(), "install", "--no-save", *antes, "--no-audit", "--no-fund"], cwd=apps.WEB, timeout=900,
+                   env=apps.env_node())
+
+    _em_grupo(itens, subir, voltar, conferir_animacao)
 
 
-def _esperar(condicao, segundos: int) -> bool:
-    import time
-    fim = time.time() + segundos
-    while time.time() < fim:
-        if condicao():
-            return True
-        time.sleep(3)
-    return False
-
-
-# --- n8n, Claude Code e desenho no PC ---
-
-def _n8n_de_pe(firme_s: int = 60) -> list[str]:
-    """Liga o n8n, fecha e liga de novo, e confere que ele continua de pé depois de cada partida. Uma partida só
-    não basta: a 2.47.5 subia na 1ª e caía em todas as seguintes, num registro que ela mesma gravou no banco
-    (2026-11-15: o PC ficou sem postar até alguém reiniciar o n8n)."""
-    import time
-    from . import app
-    for vez in (1, 2):
-        app.ligar_n8n()
-        if not _esperar(app.n8n_ligado, 300):
-            return [f"o n8n não ligou na {vez}ª partida"]
-        time.sleep(firme_s)
-        if not app.n8n_ligado():
-            return [f"o n8n caiu logo depois da {vez}ª partida"]
-        if vez == 1:
-            app.parar_n8n(forcar=True)
-    return []
-
-
-def _aplicar_n8n(item: dict) -> None:
-    from . import app, apps
-    from .instalacao import _n8n_cmd
-    ligado = app.n8n_ligado()
-    if ligado and not app.parar_n8n():
-        item["resultado"] = "fica para depois: perto de um horário de postagem"
-        return
-    destino = ["--prefix", str(apps.N8N)] if Path(_n8n_cmd() or "").is_relative_to(apps.N8N) else ["-g"]
-
-    def instalar(versao):
-        return _rodar([sistema.npm(), "install", *destino, f"n8n@{versao}", "--no-audit", "--no-fund"], timeout=1800,
-                      env=apps.env_node())
-
-    r = instalar(item["nova"])
-    falhas = [f"npm: {_ultima_linha(r.stderr)}"] if r.returncode else []
-    if not falhas:
-        versao = (_rodar([_n8n_cmd(), "--version"], timeout=180, env=apps.env_node()).stdout.strip().splitlines()
-                  or [""])[-1]
-        falhas = [] if versao == item["nova"] else [f"n8n --version deu {versao or 'nada'}"]
-    if not falhas and ligado:
-        falhas = _n8n_de_pe()
-    if falhas:
-        if ligado:
-            app.parar_n8n(forcar=True)
-        instalar(item["atual"])
-        if ligado:
-            app.ligar_n8n()
-        _desfeito(item, "; ".join(falhas))
-    else:
-        _ok(item)
-
+# --- Claude Code e desenho no PC ---
 
 def _aplicar_claude(item: dict) -> None:
     from .leva import _claude
@@ -799,7 +696,6 @@ def aplicar(itens: list[dict], ids: list[str] | None = None, automatico: bool = 
     desfazendo o que quebrar. No automático pula a versão que já foi recusada (quebrou antes) e não mexe em nada se o
     app estiver ocupado. Devolve cada item tocado, com `resultado`."""
     from . import integridade
-    from . import app
     ja_recusadas = recusadas() if automatico else {}
     escolhidos = [i for i in itens if i["aplicavel"] and (not ids or i["id"] in ids)
                   and ja_recusadas.get(i["id"], {}).get("versao") != i["nova"]]
@@ -813,9 +709,8 @@ def aplicar(itens: list[dict], ids: list[str] | None = None, automatico: bool = 
     por_id = lambda prefixo: [i for i in escolhidos if i["id"].startswith(prefixo)]  # noqa: E731
     etapas = [(por_id("py:"), _aplicar_python), (por_id("voz:"), _aplicar_voz),
               (por_id("node"), lambda lote: _aplicar_node(lote[0])), (por_id("npm:"), _aplicar_npm),
-              (por_id("n8n"), lambda lote: _aplicar_n8n(lote[0])), (por_id("claude"), lambda lote: _aplicar_claude(lote[0])),
+              (por_id("claude"), lambda lote: _aplicar_claude(lote[0])),
               (por_id("sd"), lambda lote: _aplicar_sd(lote[0])), (por_id("python"), lambda lote: _preparar_python(lote[0]))]
-    n8n_antes = app.n8n_ligado()
     for lote, fazer in etapas:
         if not lote:
             continue
@@ -824,9 +719,6 @@ def aplicar(itens: list[dict], ids: list[str] | None = None, automatico: bool = 
         except Exception as erro:  # noqa: BLE001 — um grupo com erro não impede os outros
             for i in lote:
                 i.setdefault("resultado", f"falhou: {ocultar(erro)}"[:240])
-    if n8n_antes and not app.n8n_ligado():  # nenhum erro no meio deixa a postagem sem o n8n
-        app.ligar_n8n()
-        _esperar(app.n8n_ligado, 300)
     integridade.registrar_programas()  # a base de SHA-256 passa a ser a dos programas novos
     if any(i.get("atualizado") for i in escolhidos if i["id"].startswith("py:")):
         from .app import SINAL_REINICIO

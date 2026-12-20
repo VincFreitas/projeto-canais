@@ -105,6 +105,73 @@
       <form method="post" action="{{ url_for('previa', pid=p.id, nome=s.arquivo) }}"><button class="botao">Está certo: gerar a prévia</button></form>
     </div>
     {% endif %}
+    {% if r.tipo != 'corte' %}
+    <div class="cartao" id="minha-narracao" style="margin-top:10px">
+      <h3 style="margin-top:0">Narrar com a sua voz</h3>
+      {% if r.narracao_gravada %}
+        <p>Este vídeo usa a sua gravação ({{ r.narracao_gravada.quando }}, {{ (r.narracao_gravada.cobertura * 100)|round|int }}% das palavras do roteiro achadas).</p>
+        <form method="post" action="{{ url_for('minha_narracao_remover', pid=p.id, nome=s.arquivo) }}" data-pergunta="Voltar este vídeo para a voz do canal?">
+          <button class="botao claro">Voltar para a voz do canal</button></form>
+      {% endif %}
+      <p class="dica">Leia o texto das cenas na ordem, numa gravação só, num lugar quieto. Se errar, pare um instante e
+        repita a frase inteira. O app acha cada palavra no PC (faster-whisper), corta por cena, tira o que não está no
+        roteiro e limpa o som.</p>
+      <details><summary>Texto para ler</summary>
+        <ol>{% for c in r.cenas %}<li>{{ c.texto }}</li>{% endfor %}</ol></details>
+      <form method="post" action="{{ url_for('minha_narracao', pid=p.id, nome=s.arquivo) }}" enctype="multipart/form-data">
+        <div class="acoes">
+          <button type="button" class="botao secundario" data-ao-clicar="gravarNarracao">● Gravar agora</button>
+          <span class="dica" id="gravando" hidden></span>
+        </div>
+        <audio id="ouvir-gravacao" controls hidden></audio>
+        <p><label>Ou escolha o arquivo da gravação (mp3, wav, m4a, ogg, webm, mp4)<br>
+          <input type="file" name="audio" accept="audio/*,video/*" required></label></p>
+        <p><label><input type="checkbox" name="minha_voz" value="1" required> A gravação é a minha voz (ou de quem me
+          autorizou por escrito)</label></p>
+        <button class="botao" data-enviando="Enviando...">Usar esta gravação</button>
+      </form>
+    </div>
+    <script nonce="{{ csp_nonce() }}">
+      // gravação pelo microfone do PC; o arquivo entra no campo do formulário e só sai quando você clica em enviar
+      let gravador = null, partesGravacao = [], relogioGravacao = null;
+      async function gravarNarracao(botao) {
+        const form = botao.closest('form');
+        const campo = form.querySelector('input[type=file]'), ouvir = form.querySelector('#ouvir-gravacao');
+        const aviso = form.querySelector('#gravando');
+        if (gravador && gravador.state === 'recording') { gravador.stop(); return; }
+        let fluxo;
+        try {
+          fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        } catch (erro) { alert('Não consegui usar o microfone: ' + erro.message); return; }
+        partesGravacao = [];
+        gravador = new MediaRecorder(fluxo);
+        gravador.ondataavailable = e => { if (e.data.size) partesGravacao.push(e.data); };
+        gravador.onstop = () => {
+          fluxo.getTracks().forEach(t => t.stop());
+          clearInterval(relogioGravacao);
+          aviso.hidden = true;
+          botao.textContent = '● Gravar de novo';
+          const tipo = gravador.mimeType || 'audio/webm';
+          const extensao = tipo.includes('mp4') ? 'm4a' : tipo.includes('ogg') ? 'ogg' : 'webm';
+          const arquivo = new File(partesGravacao, 'gravacao.' + extensao, { type: tipo });
+          const lista = new DataTransfer();
+          lista.items.add(arquivo);
+          campo.files = lista.files;
+          ouvir.src = URL.createObjectURL(arquivo);
+          ouvir.hidden = false;
+        };
+        gravador.start(1000);
+        const inicio = performance.now();
+        aviso.hidden = false;
+        aviso.textContent = 'gravando 0:00';
+        botao.textContent = '■ Parar';
+        relogioGravacao = setInterval(() => {
+          const s = Math.round((performance.now() - inicio) / 1000);
+          aviso.textContent = 'gravando ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        }, 500);
+      }
+    </script>
+    {% endif %}
     <details class="mais" {{ 'open' if avancado }}>
     <summary>Descrição, tags e cenas</summary>
     <form method="post" action="{{ url_for('textos_video', pid=p.id, nome=s.arquivo) }}" class="cartao" id="textos" style="margin-top:12px">

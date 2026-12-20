@@ -48,15 +48,14 @@ class Basico(unittest.TestCase):
         self.assertEqual(len(erros), 3)
         self.assertEqual(caminhos_inseguros({"slug": "ok-1", "cenas": []}, RAIZ / "roteiros" / "a.json"), [])
 
-    def test_workflow_n8n_nos_dois_shells(self):
-        from darkops import instalacao
-        modelo = instalacao.MODELO.read_text(encoding="utf-8")
-        for windows in (True, False):
-            texto = instalacao._preencher(modelo, windows=windows)
-            dados = json.loads(texto)
-            comandos = [n["parameters"]["command"] for n in dados["nodes"] if "command" in n.get("parameters", {})]
-            self.assertTrue(comandos)
-            self.assertEqual(any("cd /d" in c for c in comandos), windows)
+    def test_workflow_da_nuvem_no_shell_do_linux(self):
+        """O n8n só roda na nuvem (GitHub Actions, Linux): nada do cmd.exe (cd /d) nos comandos."""
+        from darkops import nuvem
+        dados = json.loads(nuvem.workflow_n8n_nuvem())
+        comandos = [n["parameters"]["command"] for n in dados["nodes"] if "command" in n.get("parameters", {})]
+        self.assertTrue(comandos)
+        self.assertFalse(any("cd /d" in c or "__PASTA__" in c or "__PYTHON__" in c for c in comandos))
+        self.assertFalse(any("fila-produzir" in c or "leva" in c for c in comandos))  # a nuvem só posta
 
     def test_mcp(self):
         from darkops.mcp_servidor import tratar
@@ -113,7 +112,8 @@ class Basico(unittest.TestCase):
         pares = [("texto", "fundo"), ("texto", "cartao"), ("texto", "elevado"), ("texto", "escolhido"), ("texto", "neutro"),
                  ("suave", "fundo"), ("suave", "cartao"), ("suave", "cartao-suave"), ("suave", "neutro"), ("suave", "elevado"),
                  ("ok-texto", "ok-fundo"), ("erro-texto", "erro-fundo"), ("alerta-texto", "alerta-fundo"),
-                 ("info-texto", "info-fundo"), ("verde-texto", "cartao"), ("vermelho", "cartao"), ("azul", "cartao")]
+                 ("info-texto", "info-fundo"), ("verde-texto", "cartao"), ("vermelho", "cartao"), ("azul", "cartao"),
+                 ("sobre-primario", "primario"), ("suave", "fundo-suave"), ("alerta-texto", "cartao")]
         for nome, tema in (("claro", claro), ("escuro", escuro)):
             for texto, fundo in pares:
                 self.assertGreaterEqual(contraste(tema[texto], tema[fundo]), 4.5, f"{nome}: --{texto} sobre --{fundo}")

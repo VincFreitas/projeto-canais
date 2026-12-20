@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
-"""Fila de roteiros da postagem automática (orquestrada pelo n8n), por perfil.
+"""Fila de roteiros da postagem automática (orquestrada pelo agendador, agendador.py), por perfil.
 
 perfis/<id>/fila/*.json        próximos vídeos, em ordem alfabética (prefixo 001-, 002-...)
                                só sai o primeiro com "aprovado": true (aprovação no Estúdio)
@@ -70,7 +70,7 @@ PERIGOSOS_NO_COMANDO = "$`\"'%!&|;<>^\r\n"
 
 
 def seguro_para_comando(caminho: Path) -> bool:
-    """O caminho do roteiro vai entre aspas dentro de um comando do n8n e da nuvem (cmd.exe ou sh): nada de $, crase,
+    """O caminho do roteiro vai entre aspas dentro de um comando do n8n da nuvem (sh): nada de $, crase,
     aspas, %, !, &, |, ;, <, >, ^ nem quebra de linha. Espaço pode: a pasta do projeto pode ter espaço no nome."""
     return caminho.name.endswith(".json") and not any(c in str(caminho) for c in PERIGOSOS_NO_COMANDO)
 

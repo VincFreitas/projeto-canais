@@ -5,7 +5,7 @@
 Ciclo:
   1. Todo canal novo começa com uma leva de 14 vídeos (LEVA_INICIAL).
   2. Quando 14 vídeos novos estão publicados há pelo menos DIAS_NO_AR dias, `python -m darkops aprender`
-     (o n8n roda todo dia às 20h) busca os números nas plataformas e ranqueia os vídeos do ciclo.
+     (o agendador roda todo dia às 20h) busca os números nas plataformas e ranqueia os vídeos do ciclo.
   3. O terço de cima é "funcionou"; o de baixo, "não funcionou". A IA compara os dois grupos e propõe mudanças
      tiradas SÓ do que funcionou (nunca copia o que foi mal).
   4. As mudanças são aplicadas sozinhas (decisão do dono em 2026-10-31), sempre validadas pelos mesmos campos e

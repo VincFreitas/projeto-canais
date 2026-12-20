@@ -1,6 +1,6 @@
 # Referência da CLI
 
-Todo o app roda por comandos `python -m darkops <comando>` (com o Python do `.venv`). Atalhos na raiz do projeto: `.\dark.ps1 <comando>` no Windows (PowerShell) e `./dark.sh <comando>` no macOS e no Linux. O Estúdio, o n8n, a nuvem e as skills chamam estes mesmos comandos. Visão das peças em [arquitetura.md](arquitetura.md); como criar um comando novo em [desenvolvimento.md](desenvolvimento.md).
+Todo o app roda por comandos `python -m darkops <comando>` (com o Python do `.venv`). Atalhos na raiz do projeto: `.\dark.ps1 <comando>` no Windows (PowerShell) e `./dark.sh <comando>` no macOS e no Linux. O Estúdio, o agendador, a nuvem e as skills chamam estes mesmos comandos. Visão das peças em [arquitetura.md](arquitetura.md); como criar um comando novo em [desenvolvimento.md](desenvolvimento.md).
 
 Opções que valem para qualquer comando:
 
@@ -9,7 +9,7 @@ Opções que valem para qualquer comando:
 | `--perfil <id>` | canal (pasta em `perfis/`); padrão: `DARKOPS_PERFIL` ou o primeiro canal criado |
 | `--version` | mostra a versão do app |
 
-`python -m darkops <comando> --help` mostra a mesma ajuda desta página. Comandos com `--json` são para agentes de IA e scripts; os marcados como "usados pelo n8n" ou "no GitHub Actions" rodam sozinhos na automação e raramente à mão.
+`python -m darkops <comando> --help` mostra a mesma ajuda desta página. Comandos com `--json` são para agentes de IA e scripts; os marcados como "usados pelo agendador" ou "no GitHub Actions" rodam sozinhos na automação e raramente à mão.
 
 No Windows, rode `produzir` pelo PowerShell, não pelo Bash: o sandbox do Bash às vezes derruba a conexão com o serviço de voz.
 
@@ -96,7 +96,7 @@ python -m darkops progresso [opções]
 
 ### `instalar-apps`
 
-Instala sozinho o Node.js, o n8n e o Claude Code (na pasta do projeto).
+Instala sozinho o Node.js, o Claude Code e o agendador da postagem (na pasta do projeto).
 
 ```bash
 python -m darkops instalar-apps [opções]
@@ -105,8 +105,7 @@ python -m darkops instalar-apps [opções]
 | Argumento | O que faz |
 |---|---|
 | `--sem-claude` | não instala o Claude Code |
-| `--sem-n8n` | não instala o n8n |
-| `--sem-logon` | não liga o n8n junto com o Windows |
+| `--sem-agendador` (ou `--sem-logon`) | não instala a tarefa do sistema do agendador (a postagem fica só com o Estúdio aberto) |
 
 ### `atualizar`
 
@@ -122,7 +121,7 @@ python -m darkops atualizar [opções]
 
 ### `atualizar-dependencias`
 
-Verifica (e atualiza) tudo de terceiros: Python, n8n, Node, HyperFrames, Claude Code.
+Verifica (e atualiza) tudo de terceiros: Python, Node, GSAP e Three.js do `web/`, Claude Code.
 
 ```bash
 python -m darkops atualizar-dependencias [opções]
@@ -131,7 +130,7 @@ python -m darkops atualizar-dependencias [opções]
 | Argumento | O que faz |
 |---|---|
 | `--aplicar` | instala as versões novas (com conferência e volta) |
-| `--itens` `<itens> [...]` | só estes ids (py:yt-dlp, n8n, node, npm:gsap, claude...) |
+| `--itens` `<itens> [...]` | só estes ids (py:yt-dlp, node, npm:gsap, claude...) |
 | `--json` | saída em JSON |
 
 ### `mcp`
@@ -152,7 +151,7 @@ python -m darkops mcp-configurar [opções]
 
 | Argumento | O que faz |
 |---|---|
-| `--usuario` | também no Codex e no Windsurf (pasta do usuário) |
+| `--usuario` | também no Codex e no Muse Code (pasta do usuário) |
 | `--mostrar` | só mostra o bloco para colar em outro cliente |
 
 ### `marcar-arquivos`
@@ -183,7 +182,7 @@ python -m darkops perfis
 
 ### `perfis-ativos`
 
-Perfis com postagem ligada (saída JSON para o n8n).
+Perfis com postagem ligada (saída JSON para a nuvem).
 
 ```bash
 python -m darkops perfis-ativos [opções]
@@ -452,6 +451,7 @@ python -m darkops prancha-escrever <roteiros> [...] [opções]
 |---|---|
 | `<roteiros>` | um ou mais roteiros JSON |
 | `--refazer` | reescreve mesmo se já existir |
+
 ### `ilustrar`
 
 Desenha as cenas de um roteiro pelo motor de ilustração próprio (para conferir). Grava as imagens e a folha de contato em `saida/<slug>-ilustracoes/`.
@@ -468,6 +468,20 @@ python -m darkops ilustrar <roteiro> [opções]
 | `--simples` | sem o Claude: composição pelas palavras da descrição |
 | `--horizontal` | 16:9 em vez de vertical |
 
+### `narracao-gravada`
+
+Usa a sua gravação lendo o roteiro como narração do vídeo, no lugar da voz do canal. O faster-whisper do PC acha cada palavra, o áudio é limpo (passa-alta, redução de chiado, compressão leve, -16 LUFS) e cortado por cena, e os trechos de 3 ou mais palavras que não estão no roteiro (erro, frase repetida) saem. Recusa a gravação que não bate com o roteiro (menos de 60% das palavras). O mesmo pelo cartão "Narrar com a sua voz" na tela do vídeo.
+
+```bash
+python -m darkops narracao-gravada <roteiro> [gravação] [--remover]
+```
+
+| Argumento | O que faz |
+|---|---|
+| `<roteiro>` | roteiro JSON da fila |
+| `[gravação]` | o roteiro inteiro lido na ordem (mp3, wav, m4a, ogg, webm, mp4...) |
+| `--remover` | volta o roteiro para a voz do canal (os arquivos ficam em `fila/midia/`) |
+
 ### `ilustracao`
 
 Uma imagem a partir de uma descrição, no traço do canal.
@@ -483,7 +497,6 @@ python -m darkops ilustracao <descricao> [opções]
 | `--saida` | arquivo PNG de saída |
 | `--simples` | sem o Claude |
 | `--horizontal` | 16:9 em vez de vertical |
-
 
 ### `descricao`
 
@@ -613,35 +626,31 @@ Voz Kokoro e transcrição faster-whisper no PC (grátis, sem chave).
 python -m darkops instalar-voz-local
 ```
 
-### `efeitos-baixar`
+## Postagem (usados pelo agendador)
 
-Baixa efeitos sonoros CC0 do Openverse para assets/efeitos.
+### `agendador`
+
+O agendador próprio do app (no lugar do n8n desde 2026-11-18): postagem às 12h e 19h no fuso de cada canal (a cada 30 min confere quem tem horário pendente e posta um canal por vez), comentários a cada 3 horas, aprendizado às 20h, rotinas às 3h e o resumo do WhatsApp às 21h (só com ele ligado). Roda pelo Estúdio aberto e por uma tarefa do sistema a cada 5 minutos (Agendador de Tarefas no Windows, cron no Linux, launchd no macOS), sem janela. Sem opção, mostra a situação em JSON.
 
 ```bash
-python -m darkops efeitos-baixar [opções]
+python -m darkops agendador [opções]
 ```
 
 | Argumento | O que faz |
 |---|---|
-| `--por-tipo` `<por_tipo>` | quantos efeitos por tipo de som (padrão: 6) |
-
-## Postagem (usados pelo n8n)
-
-### `n8n-workflow`
-
-Gera n8n/workflow.json para esta pasta (e importa com --importar).
+| `--rodar` | uma passada: roda o que venceu (tarefa do sistema e Estúdio) |
+| `--rodada` `<rodada>` | roda uma rodada agora (teste da postagem: com DARKOPS_SIMULAR=1) (`postagem`, `comentarios`, `aprender`, `rotinas`, `whatsapp`) |
+| `--instalar` | instala a tarefa do sistema (roda com o Estúdio fechado) |
+| `--remover` | tira a tarefa do sistema |
+| `--trocar-n8n` | instala a tarefa, desliga o n8n antigo e tira o início automático dele (longe das 12h e 19h) |
 
 ```bash
-python -m darkops n8n-workflow [opções]
+DARKOPS_SIMULAR=1 python -m darkops agendador --rodada postagem   # teste sem publicar nada
 ```
-
-| Argumento | O que faz |
-|---|---|
-| `--importar` | importa no n8n (vale depois de reiniciar o n8n) |
 
 ### `fila-proximo`
 
-Próximo roteiro aprovado da fila do perfil (saída JSON para o n8n).
+Próximo roteiro aprovado da fila do perfil (saída JSON para o agendador).
 
 ```bash
 python -m darkops fila-proximo
@@ -706,7 +715,7 @@ python -m darkops registrar-falha [opções]
 
 | Argumento | O que faz |
 |---|---|
-| `--etapa` `<etapa>` | nome do nó do n8n que falhou |
+| `--etapa` `<etapa>` | etapa da postagem que falhou (Produzir vídeo, Publicar no YouTube...) |
 | `--mensagem` `<mensagem>` | mensagem de erro (passa por ocultar) |
 
 ## Nuvem (GitHub Actions)
@@ -868,7 +877,7 @@ python -m darkops comentarios [opções]
 
 | Argumento | O que faz |
 |---|---|
-| `--todos` | todos os perfis ativos (o que o n8n roda) |
+| `--todos` | todos os perfis ativos (o que o agendador roda) |
 | `--sem-ia` | só busca, sem classificar nem responder |
 
 ### `comentario-responder`
@@ -909,7 +918,7 @@ python -m darkops rotinas [opções]
 | Argumento | O que faz |
 |---|---|
 | `--rodar` `<rodar>` | roda uma rotina agora (`integridade`, `atualizacoes`, `ferramentas`, `vitrine`) |
-| `--vencidas` | roda só as que passaram do prazo (o n8n usa) |
+| `--vencidas` | roda só as que passaram do prazo (o agendador usa) |
 
 ### `ferramentas-buscar`
 
@@ -931,7 +940,7 @@ python -m darkops cofre-proteger
 
 ### `whatsapp`
 
-WhatsApp do dono: testar, status, resumo, versao (avisa a versão nova) ou n8n (importa o workflow de comandos).
+WhatsApp do dono: testar, status, resumo ou versao (avisa a versão nova).
 
 ```bash
 python -m darkops whatsapp [<acao>]
@@ -939,11 +948,11 @@ python -m darkops whatsapp [<acao>]
 
 | Argumento | O que faz |
 |---|---|
-| `<acao>` | o que fazer (padrão: status) (`testar`, `status`, `resumo`, `versao`, `n8n`) |
+| `<acao>` | o que fazer (padrão: status) (`testar`, `status`, `resumo`, `versao`) |
 
 ### `whatsapp-receber`
 
-Processa uma mensagem recebida do WhatsApp (chamado pelo n8n).
+Processa uma mensagem recebida do WhatsApp (chamado pelo porteiro).
 
 ```bash
 python -m darkops whatsapp-receber [opções]

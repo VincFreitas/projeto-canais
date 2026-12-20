@@ -1,83 +1,102 @@
 {% extends "base.html" %}
-{% block titulo %}Início{% endblock %}
+{% from "_icones.html" import icone %}
+{% block titulo %}Visão geral{% endblock %}
 {% macro numero(v) %}{{ '—' if v is none else '{:,}'.format(v).replace(',', '.') }}{% endmacro %}
+{% block acoes_topo %}<a class="botao pequeno" href="{{ url_for('perfis_pagina') }}">{{ icone('mais') }} Novo canal</a>{% endblock %}
 {% block corpo %}
 {% set t = lobby.totais %}
-<div class="lobby-cabeca">
+<header class="cabecalho-pagina">
   <div>
-    <h1>{{ 'Bom dia' if lobby.hoje.hour < 12 else ('Boa tarde' if lobby.hoje.hour < 18 else 'Boa noite') }} ✦</h1>
+    <p class="sobretitulo">{{ 'Bom dia' if lobby.hoje.hour < 12 else ('Boa tarde' if lobby.hoje.hour < 18 else 'Boa noite') }}</p>
+    <h1>Visão geral</h1>
     <p class="suave">{{ t.canais }} canal{{ 'is' if t.canais != 1 }} · {{ t.ativos }} postando sozinho{{ 's' if t.ativos != 1 }}. Escolha um canal para entrar ou crie outro.</p>
   </div>
-  <a class="botao" href="{{ url_for('perfis_pagina') }}">+ Novo canal</a>
-</div>
+</header>
 
-<div class="numeros lobby-numeros">
-  <div><b>{{ numero(t.publicados) }}</b><span>vídeos publicados</span></div>
-  <div><b>{{ numero(t.aprovados) }}</b><span>aprovados na fila</span></div>
-  <div><b>{{ numero(t.esperando) }}</b><span>esperando aprovação</span></div>
-  <div><b>{{ numero(t.inscritos) }}</b><span>inscritos no YouTube</span></div>
-  <div><b>{{ numero(t.seguidores_ig) }}</b><span>seguidores no Instagram</span></div>
-  <div><b>{{ numero(t.visualizacoes) }}</b><span>visualizações dos vídeos</span></div>
-</div>
+<section class="kpis" aria-label="Números de todos os canais">
+  <div class="kpi"><span class="kpi-rotulo">{{ icone('video') }} Vídeos publicados</span><b class="kpi-valor">{{ numero(t.publicados) }}</b></div>
+  <div class="kpi"><span class="kpi-rotulo">{{ icone('check') }} Aprovados na fila</span><b class="kpi-valor">{{ numero(t.aprovados) }}</b></div>
+  <div class="kpi {{ 'kpi-atencao' if t.esperando }}"><span class="kpi-rotulo">{{ icone('relogio') }} Esperando aprovação</span><b class="kpi-valor">{{ numero(t.esperando) }}</b></div>
+  <div class="kpi"><span class="kpi-rotulo">{{ icone('pessoas') }} Inscritos no YouTube</span><b class="kpi-valor">{{ numero(t.inscritos) }}</b></div>
+  <div class="kpi"><span class="kpi-rotulo">{{ icone('pessoas') }} Seguidores no Instagram</span><b class="kpi-valor">{{ numero(t.seguidores_ig) }}</b></div>
+  <div class="kpi"><span class="kpi-rotulo">{{ icone('olho') }} Visualizações</span><b class="kpi-valor">{{ numero(t.visualizacoes) }}</b></div>
+</section>
 
-<div class="lobby-grade">
-  <div>
-    <h2>Seus canais</h2>
-    {% for c in lobby.canais %}
-    <a class="cartao lobby-canal" href="{{ url_for('painel', pid=c.id) }}">
-      <img src="{{ url_for('avatar', pid=c.id) }}" alt="">
-      <div class="lobby-canal-info">
-        <div><b>{{ c.nome }}</b> <span class="suave">{{ c.arroba }} · {{ c.nicho }}</span></div>
-        <div class="lobby-selos">
-          <span class="selo {{ 'aprovado' if c.ativo else 'sem-previa' }}">{{ 'postando' if c.ativo else 'pausado' }}</span>
-          {% if c.criando %}<span class="selo pronta">criando vídeos…</span>{% endif %}
-          {% if c.esperando %}<span class="selo desatualizada">{{ c.esperando }} para aprovar</span>{% endif %}
-          {% if c.youtube is not none %}<span class="selo {{ 'aprovado' if c.youtube else 'falta' }}">YouTube {{ '✓' if c.youtube else '✗' }}</span>{% endif %}
-          {% if c.instagram is not none %}<span class="selo {{ 'aprovado' if c.instagram else 'falta' }}">Instagram {{ '✓' if c.instagram else '✗' }}</span>{% endif %}
-        </div>
-        <div class="suave lobby-linha">
-          {{ c.aprovados }} aprovado{{ 's' if c.aprovados != 1 }} · {{ c.publicados }} publicado{{ 's' if c.publicados != 1 }}
-          {% if c.proximo %} · próximo post {{ c.proximo }}{% endif %}
-          {% if c.inscritos is not none %} · {{ numero(c.inscritos) }} inscritos{% endif %}
-          {% if c.seguidores_ig is not none %} · {{ numero(c.seguidores_ig) }} seguidores{% endif %}
-        </div>
-        {% if c.mon %}
-        <div class="lobby-mon">
-          {% if c.mon.monetizado %}<span class="selo aprovado">💲 {{ c.mon.texto }}</span>
-          {% else %}<span class="suave">Monetização: {{ c.mon.texto }}</span>
-          <div class="barra falta"><span style="width: {{ c.mon.pct }}%"></span></div>{% endif %}
-        </div>
-        {% endif %}
+<section class="cartao cartao-lista">
+    <header class="cartao-cabeca">
+      <h2>Canais</h2>
+      <a class="link" href="{{ url_for('perfis_pagina') }}">{{ icone('mais') }} Novo canal</a>
+    </header>
+    <div class="tabela-canais">
+      <div class="tabela-canais-cabeca" aria-hidden="true">
+        <span>Canal</span><span>Situação</span><span>Fila</span><span>Publicados</span><span>Próximo post</span><span>Público</span><span></span>
       </div>
-      <span class="link">Entrar →</span>
-    </a>
-    {% else %}
-    <div class="cartao"><p>Nenhum canal ainda. <a href="{{ url_for('perfis_pagina') }}">Crie o primeiro</a>: leva 2 minutos.</p></div>
-    {% endfor %}
-  </div>
-
-  <div>
-    <section class="cartao">
-      <h2>Pede atenção</h2>
-      {% for a in lobby.atencao %}
-      <p class="aviso {{ 'erro' if a.nivel == 'erro' else ('ok' if a.nivel == 'acao' else '') }}" style="margin:6px 0">
-        {% if a.link and a.id %}<a href="{{ url_for(a.link, pid=a.id) }}">{{ a.texto }}</a>{% else %}{{ a.texto }}{% endif %}</p>
+      {% for c in lobby.canais %}
+      <a class="linha-canal" href="{{ url_for('painel', pid=c.id) }}">
+        <span class="lc-canal">
+          <img src="{{ url_for('avatar', pid=c.id) }}" alt="">
+          <span><b>{{ c.nome }}</b><small>{{ c.arroba }} · {{ c.nicho }}</small></span>
+        </span>
+        <span class="lc-situacao">
+          <span class="selo {{ 'aprovado' if c.ativo else 'sem-previa' }}"><i class="bolinha {{ 'ligado' if c.ativo }}"></i>{{ 'Postando' if c.ativo else 'Pausado' }}</span>
+          {% if c.criando %}<span class="selo pronta">Criando vídeos…</span>{% endif %}
+          {% if c.youtube is not none %}<span class="selo {{ 'manual' if c.youtube else 'falta' }}" title="YouTube {{ 'conectado' if c.youtube else 'sem conexão' }}">YouTube {{ '✓' if c.youtube else '✗' }}</span>{% endif %}
+          {% if c.instagram is not none %}<span class="selo {{ 'manual' if c.instagram else 'falta' }}" title="Instagram {{ 'conectado' if c.instagram else 'sem conexão' }}">Instagram {{ '✓' if c.instagram else '✗' }}</span>{% endif %}
+        </span>
+        <span class="lc-num" data-rotulo="Fila"><span><b>{{ c.aprovados }}</b> aprovado{{ 's' if c.aprovados != 1 }}</span>{% if c.esperando %}<small class="lc-alerta">{{ c.esperando }} para aprovar</small>{% endif %}</span>
+        <span class="lc-num" data-rotulo="Publicados"><b>{{ c.publicados }}</b></span>
+        <span class="lc-num" data-rotulo="Próximo post">{{ c.proximo or '—' }}</span>
+        <span class="lc-num" data-rotulo="Público">
+          {% if c.inscritos is not none %}<span>{{ numero(c.inscritos) }} <small>no YouTube</small></span>{% endif %}
+          {% if c.seguidores_ig is not none %}<span>{{ numero(c.seguidores_ig) }} <small>no Instagram</small></span>{% endif %}
+          {% if c.inscritos is none and c.seguidores_ig is none %}—{% endif %}
+        </span>
+        <span class="lc-ir">{{ icone('seta') }}</span>
+        {% if c.mon %}
+        <span class="lc-mon">
+          {{ icone('dinheiro') }}
+          {% if c.mon.monetizado %}<span>{{ c.mon.texto }}</span>
+          {% else %}<span class="suave">Monetização: {{ c.mon.texto }}</span><span class="barra falta"><span style="width: {{ c.mon.pct }}%"></span></span>{% endif %}
+        </span>
+        {% endif %}
+      </a>
       {% else %}
-      <p class="suave">Tudo em dia. ✓</p>
+      <p class="lista-vazia">Nenhum canal ainda. <a href="{{ url_for('perfis_pagina') }}">Crie o primeiro</a>: leva 2 minutos.</p>
       {% endfor %}
+    </div>
+</section>
+
+<div class="lobby-cartoes">
+    <section class="cartao">
+      <header class="cartao-cabeca">
+        <h2>{{ icone('alerta') }} Pede atenção</h2>
+        {% if lobby.atencao %}<span class="contador">{{ lobby.atencao | length }}</span>{% endif %}
+      </header>
+      <ul class="lista-atencao">
+        {% for a in lobby.atencao %}
+        <li class="nivel-{{ 'erro' if a.nivel == 'erro' else ('acao' if a.nivel == 'acao' else 'aviso') }}">
+          <i aria-hidden="true"></i>
+          {% if a.link and a.id %}<a href="{{ url_for(a.link, pid=a.id) }}">{{ a.texto }}</a>{% else %}<span>{{ a.texto }}</span>{% endif %}
+        </li>
+        {% else %}
+        <li class="nivel-acao"><i aria-hidden="true"></i><span>Tudo em dia.</span></li>
+        {% endfor %}
+      </ul>
     </section>
 
     <section class="cartao">
-      <h2>Próximas postagens</h2>
-      {% for x in lobby.proximos %}
-      <p class="lobby-post"><b>{{ x.quando }}</b> <a href="{{ url_for('painel', pid=x.id) }}">{{ x.canal }}</a></p>
-      {% else %}
-      <p class="suave">Nenhum canal postando agora. Ligue a postagem no topo do canal.</p>
-      {% endfor %}
+      <header class="cartao-cabeca"><h2>{{ icone('calendario') }} Próximas postagens</h2></header>
+      <ul class="lista-agenda">
+        {% for x in lobby.proximos %}
+        <li><b>{{ x.quando }}</b><a href="{{ url_for('painel', pid=x.id) }}">{{ x.canal }}</a></li>
+        {% else %}
+        <li class="suave">Nenhum canal postando agora. Ligue a postagem no topo do canal.</li>
+        {% endfor %}
+      </ul>
     </section>
 
     <section class="cartao lobby-dica">
-      <h2>💡 Dica do dia</h2>
+      <header class="cartao-cabeca"><h2>{{ icone('lampada') }} Dica do dia</h2></header>
       <p>{{ lobby.dica }}</p>
       <details class="mais"><summary>Mais dicas</summary>
         {% for d in lobby.outras_dicas %}<p>{{ d }}</p>{% endfor %}
@@ -85,15 +104,14 @@
     </section>
 
     <section class="cartao">
-      <h2>Atalhos</h2>
-      <div class="acoes">
-        <a class="botao pequeno secundario" href="{{ url_for('progresso') }}">Progresso da configuração</a>
-        {% if whatsapp_visivel %}<a class="botao pequeno secundario" href="{{ url_for('whatsapp_pagina') }}">WhatsApp</a>{% endif %}
-        <a class="botao pequeno secundario" href="{{ url_for('configuracoes') }}">Configurações</a>
-        <a class="botao pequeno secundario" href="{{ url_for('sobre') }}">Sobre o projeto</a>
-      </div>
+      <header class="cartao-cabeca"><h2>{{ icone('raio') }} Atalhos</h2></header>
+      <nav class="lista-atalhos">
+        <a href="{{ url_for('progresso') }}">{{ icone('progresso') }} Progresso da configuração</a>
+        {% if whatsapp_visivel %}<a href="{{ url_for('whatsapp_pagina') }}">{{ icone('mensagem') }} WhatsApp</a>{% endif %}
+        <a href="{{ url_for('configuracoes') }}">{{ icone('configuracoes') }} Configurações</a>
+        <a href="{{ url_for('sobre') }}">{{ icone('sobre') }} Sobre o projeto</a>
+      </nav>
     </section>
-  </div>
 </div>
 <p class="dica">Os números de inscritos, seguidores e visualizações são os da última vez em Resultados &gt; Atualizar dados de cada canal.</p>
 {% endblock %}

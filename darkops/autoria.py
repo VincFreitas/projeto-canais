@@ -98,7 +98,7 @@ def marcar_arquivos() -> list[str]:
     import subprocess
     # versionados e os novos que ainda não entraram no Git (os ignorados ficam de fora)
     r = subprocess.run(["git", "-C", str(config.RAIZ), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")  # nome com acento
     feitos = []
     for nome in filter(None, r.stdout.split("\0")):
         caminho = config.RAIZ / nome

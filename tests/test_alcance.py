@@ -4,7 +4,7 @@
 - a capa preta (o primeiro quadro vazio);
 - o roteiro longo demais para a duração do canal;
 - o horário perdido com o PC desligado;
-- o n8n que só postava no primeiro canal da lista."""
+- o n8n que só postava no primeiro canal da lista (no PC, trocado pelo agendador próprio em 2026-11-18)."""
 import json
 import subprocess
 import sys
@@ -99,17 +99,33 @@ class TestHorarioPerdido(unittest.TestCase):
 
 
 class TestTodosOsCanais(unittest.TestCase):
-    def test_comando_roda_para_cada_canal(self):
-        """No n8n 2.x o Execute Command vem com "Execute Once" ligado: só o 1º canal postava (Pulga parada)."""
-        raiz = Path(__file__).resolve().parent.parent
-        modelos = {"PC": json.loads((raiz / "n8n" / "workflow.modelo.json").read_text(encoding="utf-8")),
-                   "nuvem": json.loads(nuvem.workflow_n8n_nuvem())}
-        for lado, w in modelos.items():
-            por_canal = [n for n in w["nodes"] if n["type"].endswith("executeCommand")
-                         and "Separar perfis" in n["parameters"].get("command", "")]
-            self.assertTrue(por_canal, lado)
-            for n in por_canal:
-                self.assertIs(n["parameters"].get("executeOnce"), False, f"{lado}: {n['name']}")
+    def test_agendador_posta_em_cada_canal(self):
+        """No n8n 2.x o Execute Command vinha com "Execute Once" ligado: só o 1º canal postava (Pulga parada de 12 a
+        15/11). No PC quem posta agora é o agendador próprio: todo canal ativo com horário pendente passa, um por vez."""
+        from unittest import mock
+        from darkops import agendador, perfis
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(perfis, "PERFIS", Path(tmp) / "perfis"),                 mock.patch.object(agendador, "PASTA", Path(tmp) / "agendador"),                 mock.patch.object(agendador, "REGISTRO", Path(tmp) / "agendador" / "r.log"),                 mock.patch.object(agendador, "n8n_cuida", return_value=False),                 mock.patch.object(nuvem, "slot_pendente", return_value="2026-11-18 12:00"):
+            for pid in ("enigma", "pulga", "terceiro"):
+                perfis.Perfil(pid).salvar({"ativo": True, "horarios": ["12:00", "19:00"]})
+            vistos = []
+
+            def cli(pid, *args):
+                if args[0] == "fila-proximo":
+                    vistos.append(pid)
+                    return True, "", {"vazia": False, "roteiro": str(agendador.config.RAIZ / "perfis" / pid / "fila" / "a.json")}
+                return True, "", {}
+            with mock.patch.object(agendador, "_cli", side_effect=cli):
+                agendador.rodar("postagem", forcar=True)
+        self.assertEqual(sorted(vistos), ["enigma", "pulga", "terceiro"])
+
+    def test_nuvem_roda_o_comando_para_cada_canal(self):
+        """A nuvem (GitHub Actions) continua no n8n: lá o "Execute Once" tem de seguir desligado em todo nó por canal."""
+        w = json.loads(nuvem.workflow_n8n_nuvem())
+        por_canal = [n for n in w["nodes"] if n["type"].endswith("executeCommand")
+                     and "Separar perfis" in n["parameters"].get("command", "")]
+        self.assertTrue(por_canal)
+        for n in por_canal:
+            self.assertIs(n["parameters"].get("executeOnce"), False, n["name"])
 
 
 if __name__ == "__main__":

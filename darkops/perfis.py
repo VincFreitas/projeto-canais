@@ -94,12 +94,13 @@ def resumo_persona(dados: dict) -> str:
         texto += " Diretrizes do canal (aprovadas pelo dono): " + "; ".join(x.rstrip(". ") for x in dados["diretrizes"]) + "."
     return texto.strip()
 
-MOTORES_VOZ = {"auto": "Automático (Azure, depois Edge e Piper; grátis)", "azure": "Azure Speech (grátis até 500 mil caracteres)",
+MOTORES_VOZ = {"auto": "Automático (Azure com a chave grátis; sem ela, o Kokoro no seu PC)", "azure": "Azure Speech (grátis até 500 mil caracteres)",
                "elevenlabs": "ElevenLabs (pago; precisa da chave)",
                "chirp": "Google Chirp 3 HD (grátis até 1 milhão de caracteres; precisa da chave)",
                "gemini": "Gemini TTS (cota grátis pequena; precisa da chave)",
                "chatterbox": "Chatterbox (no seu PC, grátis; mais lento)",
-               "piper": "Piper (no seu PC, offline e grátis; mais robótica)"}
+               "piper": "Piper faber (no seu PC; sem garantia para canal monetizado)",
+               "edge": "Edge (edge-tts; sem contrato de uso comercial)"}
 TIPOS_VISUAL = {"foto": "Só imagens", "video": "Só vídeos (foto quando faltar clipe)", "misto": "Imagens e vídeos"}
 RITMOS = [2, 3, 4, 6, 8]
 TAMANHOS_LEGENDA = {"pequena": 0.8, "media": 1.0, "grande": 1.25}

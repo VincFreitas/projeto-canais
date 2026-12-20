@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw
 
 from . import config
 
-# o Chromium fica na pasta do projeto (apps.instalar_playwright), visível para o n8n e para o terminal do agente
+# o Chromium fica na pasta do projeto (apps.instalar_playwright), visível para o agendador e para o terminal do agente
 import os as _os  # noqa: E402
 import sys as _sys  # noqa: E402
 from .apps import env_playwright  # noqa: E402

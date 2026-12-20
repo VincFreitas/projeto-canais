@@ -55,6 +55,8 @@ def main() -> int:
                     tema = pg.evaluate("document.documentElement.dataset.tema || ''")
                     if tela != "/abertura" and tema != ("escuro" if esquema == "dark" else "claro"):
                         falhas.append(f"{rotulo} {tela}: tema '{tema}' não segue o sistema")
+                    if tela == "/abertura":  # ela entra sozinha no Início em 1,5 s e cortaria a próxima tela no meio
+                        pg.goto("about:blank")
                 falhas += [f"{rotulo}: erro de script: {e[:160]}" for e in erros]
                 pg.close()
             nav.close()

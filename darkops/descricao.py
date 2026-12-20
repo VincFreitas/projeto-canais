@@ -78,6 +78,8 @@ def checar(descricao: str, tags: list[str], hashtags: list[str]) -> list[str]:
         avisos.append(f"as tags passam de {MAX_TAGS_CHARS} caracteres (limite do YouTube)")
     if len(re.findall(r",", descricao or "")) > 25:
         avisos.append("a descrição parece uma lista de palavras-chave (o YouTube trata como spam)")
+    if any(_CONVERSA.match(linha) for linha in (descricao or "").splitlines()):
+        avisos.append("a descrição tem uma frase do assistente de IA falando com você (sai na hora de publicar)")
     return avisos
 
 
@@ -176,7 +178,8 @@ _LINK = re.compile(r"https?://\S+|www\.\S+", re.I)
 
 def sem_fontes(texto: str) -> str:
     """Tira da descrição a lista de fontes e qualquer link (decisão do dono em 2026-11-10: as fontes ficam só no
-    roteiro, em "fontes", nunca no texto publicado). Crédito de música e da NASA continua, sem link."""
+    roteiro, em "fontes", nunca no texto publicado). Crédito de música e da NASA continua, sem link. Também tira a
+    frase do assistente de IA dirigida a quem pediu o texto (sem_conversa)."""
     saida, na_lista = [], False
     for linha in (texto or "").splitlines():
         if _CABECALHO_FONTES.match(linha):
@@ -190,7 +193,29 @@ def sem_fontes(texto: str) -> str:
             if not linha.strip() or _CABECALHO_FONTES.match(linha):
                 continue  # a linha era só um link (ou "Fontes: link, link")
         saida.append(linha)
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(saida)).strip()
+    return sem_conversa(re.sub(r"\n{3,}", "\n\n", "\n".join(saida)).strip())
+
+
+# frase do assistente de IA que vaza para o texto publicado (8ª leva de reels, 2026-12-18: uma legenda saiu com
+# "Se quiser, já começo o roteiro do episódio 2..."). Só a frase dirigida a quem pediu o texto: "Se quiser saber
+# mais, comenta DARK" é chamada do canal e fica.
+_CONVERSA = re.compile(
+    r"^\s*(?:"
+    r"(?:se quiser|caso queira|se preferir)\b.{0,80}?\b(?:posso|fa[çc]o|come[çc]o|escrevo|crio|preparo|monto|ajusto|"
+    r"gero|refa[çc]o|adapto)\b"
+    r"|(?:posso|quer que eu|gostaria que eu|deseja que eu)\b.{0,120}?\b(?:roteiro|descri[çc][ãa]o|legenda|vers[ãa]o|"
+    r"epis[óo]dio|texto|hashtags?|tags?|t[íi]tulo)"
+    r"|(?:aqui est[áa]|segue|seguem)\b.{0,40}?\b(?:a descri[çc][ãa]o|a legenda|o texto|as tags|as hashtags|o roteiro|"
+    r"o t[íi]tulo)\b"
+    r"|(?:espero que (?:isso|essa|esta|este|a descri)|me avise se|fico [àa] disposi[çc][ãa]o)"
+    r"|(?:here is|here's) (?:the|your)\b|let me know if\b|if you(?:'d)? like,? i\b"
+    r")", re.I)
+
+
+def sem_conversa(texto: str) -> str:
+    """Tira as linhas em que o assistente de IA fala com quem pediu o texto, em vez de falar com o público."""
+    linhas = [linha for linha in (texto or "").splitlines() if not _CONVERSA.match(linha)]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()
 
 
 def limpar_publicadas(perfil, aplicar: bool = False) -> list[dict]:

@@ -4,7 +4,7 @@
 aprovar e acompanhar a postagem automática de cada perfil.
 
 Só aceita conexões do próprio PC. Tarefas pesadas (gerar vídeo, publicar, conectar o YouTube) rodam
-como processos da CLI (`python -m darkops --perfil ...`), os mesmos que o n8n usa.
+como processos da CLI (`python -m darkops --perfil ...`), os mesmos que o agendador usa.
 """
 import json
 import os
@@ -14,7 +14,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime, timedelta
@@ -40,6 +39,8 @@ CHAVES = [
     ("ELEVENLABS_API_KEY", "ElevenLabs (opcional)", True),
     ("GOOGLE_TTS_API_KEY", "Google Text-to-Speech, vozes Chirp 3 HD (opcional)", True),
     ("GEMINI_API_KEY", "Gemini TTS (opcional)", True),
+    ("META_MODEL_API_KEY", "Meta Model API: o Muse continua as tarefas quando o Claude bate no limite "
+                           "(opcional, pago por uso, teto de US$ 20 por mês)", True),
 ]
 JOBS: dict[str, dict] = {}
 
@@ -240,12 +241,14 @@ def _salvar_conferindo(novos: dict) -> None:
         _salvar_env(novos)
 
 
-def _n8n_online() -> bool:
+def _automacao() -> dict:
+    """A postagem automática deste PC (agendador.situacao): tarefa do sistema, n8n antigo e a última rodada."""
+    from .. import agendador
     try:
-        with urllib.request.urlopen("http://127.0.0.1:5678/healthz", timeout=0.6) as r:
-            return r.status == 200
-    except OSError:
-        return False
+        return agendador.situacao()
+    except Exception as erro:  # noqa: BLE001 — a tela abre mesmo se o sistema não responder
+        return {"ligado": False, "tarefa": False, "n8n": False, "texto": seguranca.ocultar(f"sem resposta: {erro}"),
+                "ultima": {}, "rodadas": {}}
 
 
 def _conexoes(p) -> dict:
@@ -607,6 +610,12 @@ def _catalogo_vozes() -> dict:
             "regras": vozes.REGRAS_TEMA, "rotulos": vozes.ROTULOS_TEMA}
 
 
+def _aviso_voz(dados: dict) -> str:
+    """Canal que escolheu de propósito o edge-tts ou o Piper faber: continua, mas a tela avisa (sem uso comercial)."""
+    from ..narracao import aviso_uso_comercial
+    return aviso_uso_comercial(dados.get("motor_voz"))
+
+
 # ---------- painel do perfil ----------
 
 def _leva_espera(p) -> str:
@@ -624,10 +633,10 @@ def painel(pid):
     p = _perfil(pid)
     itens = [_situacao(c) for c in fila_mod.roteiros(p)]
     from .conectores import resumo
-    online = _n8n_online()
+    automacao = _automacao()
     return render_template("painel.html", p=p, d=p.dados, itens=itens, conexoes=_conexoes(p), leva_espera=_leva_espera(p),
-                           resumo=resumo(p, _conexoes(p), online),
-                           aprovados=sum(1 for i in itens if i["aprovado"]), n8n=online,
+                           resumo=resumo(p, _conexoes(p), automacao),
+                           aprovados=sum(1 for i in itens if i["aprovado"]), automacao=automacao,
                            horarios=_proximos_horarios(p), historico=fila_mod.historico(p)[-6:][::-1],
                            falhas=fila_mod.falhas(p, 5)[::-1], env=_env(), nuvem_ligada=canal_nuvem.configurada(),
                            criando=(p.controle / "leva.trava").exists() or any(
@@ -675,6 +684,7 @@ def configurar(pid):
                            tamanhos_legenda=TAMANHOS_LEGENDA, fontes_legenda=FONTES_LEGENDA, temas_cards=TEMAS_CARDS, edicoes=EDICOES, persona=PERSONA,
                            tem_elevenlabs=bool(_env().get("ELEVENLABS_API_KEY")), ref=_referencias(p),
                            catalogo_vozes=_catalogo_vozes(),
+                           aviso_voz=_aviso_voz(p.dados),
                            proposta=canal_ia.ler(p), rotulos=canal_ia.ROTULOS, resumo=_resumo_contas(p),
                            exclusao=_plano_exclusao(p), contas=_contas_do_canal(p))
 
@@ -732,7 +742,7 @@ def _refazer_previas_com_voz_nova(p) -> None:
 
 def _resumo_contas(p) -> list:
     from .conectores import resumo
-    return resumo(p, _conexoes(p), _n8n_online())
+    return resumo(p, _conexoes(p), _automacao())
 
 
 @app.post("/p/<pid>/ajustar")
@@ -968,10 +978,10 @@ def abertura():
 
 @app.get("/abertura/estado")
 def abertura_estado():
-    from ..app import n8n_ligando
     from .. import whatsapp
-    n8n = "ligado" if _n8n_online() else "ligando" if n8n_ligando() else "desligado"
-    return jsonify({"n8n": n8n, "nuvem": canal_nuvem.configurada(), "whatsapp": whatsapp.situacao()})
+    a = _automacao()
+    agendador = "n8n" if a["n8n"] else "ligado" if a["tarefa"] else "so-estudio"
+    return jsonify({"agendador": agendador, "nuvem": canal_nuvem.configurada(), "whatsapp": whatsapp.situacao()})
 
 
 @app.post("/novidade/vista")
@@ -1105,8 +1115,8 @@ def conexoes(pid):
     from .conectores import GRUPOS, estado
     p = _perfil(pid)
     _pegar_app_google()
-    con, online, env = _conexoes(p), _n8n_online(), _env()
-    grupos = [{"g": g, "itens": [{"c": c, "estado": estado(c, p, con, online),
+    con, automacao, env = _conexoes(p), _automacao(), _env()
+    grupos = [{"g": g, "itens": [{"c": c, "estado": estado(c, p, con, automacao),
                                   "valores": {k: ("" if segredo else env.get(k, "")) for k, _, segredo in c.chaves},
                                   "salvas": {k: bool(env.get(k)) for k, _, _ in c.chaves}}
                                  for c in g.conectores]} for g in GRUPOS]
@@ -1115,7 +1125,7 @@ def conexoes(pid):
                            nuvem=_status_nuvem(p), nuvem_repo=_env().get("NUVEM_REPO", ""),
                            passagem_repo=_env().get("NUVEM_VIDEOS_REPO", ""),
                            instagram_app=bool(_env().get("INSTAGRAM_APP_ID") and _env().get("INSTAGRAM_APP_SECRET")),
-                           instagram_retorno=_instagram_retorno(), whatsapp=_status_whatsapp())
+                           instagram_retorno=_instagram_retorno(), whatsapp=_status_whatsapp(), automacao=automacao)
 
 
 WHATSAPP_CAMPOS = [("WHATSAPP_TOKEN", True), ("WHATSAPP_NUMERO_ID", False), ("WHATSAPP_PARA", False),
@@ -1146,7 +1156,7 @@ def whatsapp_pagina():
 @app.post("/whatsapp")
 def whatsapp_salvar():
     """Salva os dados do WhatsApp (segredo vazio = mantém o salvo), testa mandando uma mensagem e, com o app
-    completo, liga os comandos: workflow no n8n, túnel e webhook."""
+    completo, liga os comandos: túnel e webhook."""
     from .. import whatsapp
     if not whatsapp.ligado():
         return redirect(url_for("whatsapp_pagina"))
@@ -1172,28 +1182,13 @@ def whatsapp_salvar():
         flash(seguranca.ocultar(f"O WhatsApp recusou: {erro}"), "erro")
         return redirect(voltar)
     passos = []
-    if whatsapp.recebe_comandos():
-        passos.append(["whatsapp", "n8n"])
     if canal_nuvem.configurada():
         passos.append(["nuvem-segredos"])
+    if whatsapp.recebe_comandos():  # o porteiro processa os comandos direto (sem o n8n desde 2026-11-18)
+        threading.Thread(target=whatsapp.ligar, daemon=True).start()
     if passos and listar():  # o trabalho vale para todos os canais: tela de tarefa geral
-        resposta = _tarefa_geral("Ligar os comandos do WhatsApp", passos, voltar)
-        threading.Thread(target=_religar_whatsapp, daemon=True).start()
-        return resposta
-    if passos:
-        threading.Thread(target=_religar_whatsapp, daemon=True).start()
+        return _tarefa_geral("Ligar os comandos do WhatsApp", passos, voltar)
     return redirect(voltar)
-
-
-def _religar_whatsapp() -> None:
-    """Depois de importar o workflow: reinicia o n8n se ele ainda não escuta o WhatsApp e refaz o túnel."""
-    from .. import whatsapp
-    from ..app import reiniciar_n8n
-    from ..instalacao import webhook_whatsapp_ativo
-    time.sleep(20)  # dá tempo da importação terminar
-    if _n8n_online() and not webhook_whatsapp_ativo():
-        reiniciar_n8n()
-    whatsapp.ligar()
 
 
 @app.post("/whatsapp/religar")
@@ -1214,16 +1209,30 @@ def salvar_chaves_conector(pid):
     return redirect(url_for("conexoes", pid=pid) + "#" + request.form.get("ancora", ""))
 
 
-@app.post("/p/<pid>/conexoes/n8n")
-def ligar_n8n_agora(pid):
-    from ..app import ligar_n8n
+@app.post("/p/<pid>/conexoes/agendador")
+def ligar_agendador(pid):
+    """Instala a tarefa do sistema que posta com o Estúdio fechado."""
+    from .. import agendador
     _perfil(pid)
-    estado = ligar_n8n()
-    flash({"ligado": "O n8n já está ligado.",
-           "ligando": "Ligando o n8n em segundo plano; ele leva de 1 a 3 minutos para ficar pronto.",
-           "sem-n8n": "O n8n não está instalado neste PC. Rode: npm install -g n8n"}[estado],
-          "erro" if estado == "sem-n8n" else "ok")
-    return redirect(url_for("conexoes", pid=pid) + "#n8n")
+    try:
+        agendador.instalar()
+        flash("Agendador ligado: posta às 12h e 19h mesmo com o Estúdio fechado.", "ok")
+    except (SystemExit, OSError) as erro:
+        flash(seguranca.ocultar(f"O sistema não deixou instalar o agendador: {erro}"), "erro")
+    return redirect(url_for("conexoes", pid=pid) + "#agendador")
+
+
+@app.post("/p/<pid>/conexoes/trocar-n8n")
+def trocar_n8n(pid):
+    """Troca o n8n antigo pelo agendador: a tarefa do sistema assume e só então o n8n é desligado."""
+    from .. import agendador
+    _perfil(pid)
+    try:
+        feitos = agendador.trocar_n8n()
+        flash("Pronto: o agendador do Projeto Canais posta no lugar do n8n. " + "; ".join(feitos) + ".", "ok")
+    except (SystemExit, OSError) as erro:
+        flash(seguranca.ocultar(f"A troca ficou para depois: {erro}"), "aviso")
+    return redirect(url_for("conexoes", pid=pid) + "#agendador")
 
 
 @app.post("/p/<pid>/conexoes/youtube")
@@ -1496,6 +1505,44 @@ def publicar_agora(pid, nome):
     comandos.append(["fila-concluir", str(caminho)])
     job = _iniciar_job(p, f"Publicar {nome}", comandos)
     return redirect(url_for("acompanhar", pid=pid, job=job, voltar=url_for("historico", pid=pid)))
+
+
+GRAVACOES = (".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac", ".webm", ".mp4", ".mov")
+
+
+@app.post("/p/<pid>/fila/<nome>/minha-narracao")
+def minha_narracao(pid, nome):
+    """A gravação do dono lendo o roteiro vira a narração do vídeo (entrada.gravar_narracao, faster-whisper no PC)."""
+    p = _perfil(pid)
+    caminho = _arquivo_fila(p, nome)
+    volta = redirect(url_for("ver", pid=pid, nome=nome) + "#minha-narracao")
+    arquivo = request.files.get("audio")
+    if not request.form.get("minha_voz"):
+        flash("Marque que a gravação é a sua voz (ou de quem autorizou por escrito).", "erro")
+        return volta
+    if not arquivo or not arquivo.filename:
+        flash("Grave pelo botão ou escolha o arquivo da gravação.", "erro")
+        return volta
+    extensao = Path(arquivo.filename).suffix.lower()
+    if extensao not in GRAVACOES:
+        flash("Envie a gravação em mp3, wav, m4a, ogg, aac, flac, webm, mp4 ou mov.", "erro")
+        return volta
+    nome_slug = slug(_ler(caminho).get("slug") or re.sub(r"^\d+-", "", caminho.stem))
+    pasta = p.fila / "midia"
+    pasta.mkdir(parents=True, exist_ok=True)
+    original = pasta / f"{nome_slug}-gravacao-original{extensao}"
+    arquivo.save(original)
+    job = _iniciar_job(p, f"Narração gravada de {nome}", [["narracao-gravada", str(caminho), str(original)]])
+    return redirect(url_for("acompanhar", pid=pid, job=job, voltar=url_for("ver", pid=pid, nome=nome)))
+
+
+@app.post("/p/<pid>/fila/<nome>/minha-narracao/remover")
+def minha_narracao_remover(pid, nome):
+    from ..entrada import remover_narracao
+    p = _perfil(pid)
+    n = remover_narracao(_arquivo_fila(p, nome))
+    flash(f"{n} cenas voltaram para a voz do canal. Gere a prévia de novo.", "ok")
+    return redirect(url_for("ver", pid=pid, nome=nome))
 
 
 @app.get("/p/<pid>/fila/<nome>")
@@ -2224,10 +2271,8 @@ def rodar(porta: int = 8765, abrir: bool = True) -> None:
     reinicio = os.environ.pop("DARKOPS_REINICIO", "") == "1"
     # no Windows dois servidores conseguem ocupar a mesma porta e responder misturado: não abre outro.
     # Num reinício pela atualização, espera o Estúdio antigo fechar (até 20 s).
-    from ..app import ligar_n8n
     from .. import whatsapp
     whatsapp.ligar()  # comandos pelo WhatsApp: porteiro + túnel (em segundo plano; só se estiver configurado)
-    ligar_n8n()  # a postagem das 12h e 19h depende do n8n; rápido (só confere e dispara), vale até com o Estúdio já aberto
     if canal_nuvem.configurada():  # traz o que a nuvem postou com o PC desligado e manda os aprovados novos
         def _sincronizar_nuvem():
             for p in listar():
@@ -2261,7 +2306,28 @@ def rodar(porta: int = 8765, abrir: bool = True) -> None:
     threading.Thread(target=_vigiar_rotinas, daemon=True).start()
     threading.Thread(target=_vigiar_cortes, daemon=True).start()
     threading.Thread(target=_vigiar_aprovacao, daemon=True).start()
+    threading.Thread(target=_vigiar_agendador, daemon=True).start()
     servidor.serve_forever()
+
+
+def _vigiar_agendador() -> None:
+    """A postagem das 12h e 19h, os comentários, o aprendizado e as rotinas da madrugada (agendador.py, no lugar do
+    n8n). Ao abrir, liga a tarefa do sistema que roda tudo com o Estúdio fechado; depois, a cada minuto, dispara uma
+    passada num processo à parte quando alguma rodada venceu (o Estúdio pode reiniciar no meio de uma postagem sem
+    cortar nada). As travas de cada rodada impedem que a passada daqui e a da tarefa do sistema rodem a mesma coisa."""
+    from .. import agendador
+    time.sleep(15)
+    try:
+        print(f"agendador: tarefa do sistema {agendador.garantir_tarefa()}")
+    except Exception as erro:  # noqa: BLE001
+        print(seguranca.ocultar(f"agendador: {erro}"))
+    while True:
+        try:
+            if agendador.disparar():
+                print("agendador: passada iniciada")
+        except Exception as erro:  # noqa: BLE001 — tenta de novo no próximo minuto
+            print(seguranca.ocultar(f"agendador: {erro}"))
+        time.sleep(60)
 
 
 def _vigiar_aprovacao() -> None:
@@ -2331,7 +2397,7 @@ def _vigiar_rotinas() -> None:
 
 def _vigiar_palavra() -> None:
     """Quem comenta a palavra da chamada final (DARK) recebe o link do projeto em até ~15 min, sem esperar o ciclo
-    de 3 horas dos comentários no n8n. Só coleta e manda o link fixo (palavra.py): nada de IA aqui."""
+    de 3 horas dos comentários no agendador. Só coleta e manda o link fixo (palavra.py): nada de IA aqui."""
     from .. import comentarios, palavra
     time.sleep(90)  # deixa o Estúdio abrir antes
     while True:

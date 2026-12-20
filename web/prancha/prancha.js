@@ -3,7 +3,8 @@
 /* Prancha de Campo: monta o vídeo inteiro numa timeline GSAP pausada a partir de window.__PRANCHA (JSON).
    O roteiro só escreve componentes e a palavra da fala em que cada coisa acontece ("em"); este arquivo cuida de
    moldura, legenda, tempos, traço e movimento. Tudo é função do tempo da timeline e de sementes: nada de
-   Math.random, Date ou relógio, para o HyperFrames poder pular para qualquer quadro e a imagem sair igual. */
+   Math.random, Date ou relógio, para o renderizador (darkops/renderizador.py) pular para qualquer quadro e a imagem
+   sair igual. */
 (() => {
   "use strict";
   const D = window.__PRANCHA;
@@ -17,6 +18,29 @@
   const curva = n => C[n] || n || C.respira;
 
   const tl = gsap.timeline({ paused: true });
+
+  // duas velocidades (D.passos, ex. 12): o que os componentes mexem anda em degraus de 1/passos s, como colagem
+  // animada à mão, enquanto a câmera, a legenda e o traço que se desenha (drawSVG) seguem lisos a 30 q/s. A curva
+  // continua a mesma; só o tempo dela é contado em degraus. Desligado (0) é o movimento liso de sempre.
+  // Medida da skill vox-explainer do HyperFrames (Apache-2.0), docs/movimento.md
+  const PASSOS = Math.max(0, Math.min(24, +D.passos || 0));
+  let emComponente = 0;
+  const emPassos = (ease, dur) => {
+    const f = gsap.parseEase(ease || "power1.out"), n = Math.max(1, Math.round(dur * PASSOS));
+    return p => f(p >= 1 ? 1 : Math.floor(p * n) / n);
+  };
+  if (PASSOS) {
+    for (const [m, k] of [["to", 1], ["from", 1], ["fromTo", 2]]) {
+      const original = tl[m].bind(tl);
+      tl[m] = (...a) => {
+        const v = a[k];
+        const dur = v && typeof v === "object" ? (v.duration ?? .5) : 0;
+        if (emComponente && dur > 1.5 / PASSOS && !("drawSVG" in v)) a[k] = { ...v, ease: emPassos(v.ease, dur) };
+        return original(...a);
+      };
+    }
+  }
+
   const avisos = [];
   const eventos = [];  // [segundo, som] para a trilha de efeitos (darkops/sincronia.py)
   const som = (t, nome) => { if (nome && t >= 0) eventos.push([+t.toFixed(3), nome]); };
@@ -1372,7 +1396,9 @@
   function montar(ctx, it) {
     const f = COMP[it.c];
     if (!f) { avisos.push(`cena ${ctx.cena.i}: componente "${it.c}" não existe`); return; }
+    emComponente++;  // os tweens criados aqui são do desenho: andam em degraus com D.passos
     try { f(ctx, it); } catch (e) { avisos.push(`cena ${ctx.cena.i}: ${it.c} falhou: ${e.message}`); }
+    finally { emComponente--; }
   }
 
   // ---------- cenas

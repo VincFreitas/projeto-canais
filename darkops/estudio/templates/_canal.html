@@ -143,7 +143,7 @@ document.querySelectorAll('.tipo-video').forEach(b => formatoDoVideo(b.closest('
   <label style="font-weight:400"><input type="checkbox" name="leva_reabastecer" {{ 'checked' if d.leva_reabastecer }}>
     Criar outra leva sozinho quando sobrarem
     <input type="number" name="leva_minimo" min="0" max="14" value="{{ d.leva_minimo }}" style="width:70px;display:inline-block"> vídeos ou menos na fila</label>
-  <p class="dica">Quem confere a fila é o n8n, depois de cada postagem. Na hora de reabastecer, o PC precisa estar ligado.</p>
+  <p class="dica">Quem confere a fila é o agendador, depois de cada postagem. Na hora de reabastecer, o PC precisa estar ligado.</p>
   {% if not novo %}<p><button class="botao secundario" formaction="{{ url_for('criar_leva', pid=p.id) }}"
      data-ao-clicar="confirmarLeva">Criar a leva agora</button></p>{% endif %}
 </div>

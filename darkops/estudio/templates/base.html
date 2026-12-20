@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titulo %}Estúdio{% endblock %} · Projeto Canais</title>
 <link rel="manifest" href="{{ url_for('manifesto') }}">
-<meta name="theme-color" content="#f5f5f7">
+<meta name="theme-color" content="#f7f7f8">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='icone-192.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icone-192.png') }}">
 <script nonce="{{ csp_nonce() }}">if ("serviceWorker" in navigator) navigator.serviceWorker.register("{{ url_for('service_worker', v=versao_app) }}").catch(() => {});</script>
@@ -13,81 +13,114 @@
 <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='tema.js', v=versao_app) }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='estudio.css') }}">
 </head>
+{% from "_icones.html" import icone %}
+{% set aba = request.endpoint %}
+{% set ABAS = {
+  'painel': 'Início', 'ver': 'Vídeo', 'editar': 'Editar vídeo', 'lotes': 'Versões', 'novo': 'Novo vídeo',
+  'estatisticas': 'Resultados', 'estatisticas_tela': 'Resultados', 'comentarios': 'Comentários', 'aprendizado': 'O que funcionou',
+  'configurar': 'Ajustes', 'fila': 'Fila', 'conexoes': 'Conexões', 'contas_criar': 'Criar contas', 'historico': 'Histórico',
+  'identidade_pagina': 'Identidade', 'acompanhar': 'Tarefa'} %}
 <body>
 <div id="carregando"></div>
 <aside class="lateral" id="menu-lateral">
-  <a class="marca" href="{{ url_for('inicio') }}"><span class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 14 C52.5 36 64 47.5 86 50 C64 52.5 52.5 64 50 86 C47.5 64 36 52.5 14 50 C36 47.5 47.5 36 50 14 Z" fill="currentColor"/></svg></span> Projeto Canais</a>
-  <button type="button" class="botao-menu" aria-expanded="false" aria-controls="menu-lateral" data-menu>☰ Menu</button>
+  <div class="lateral-topo">
+    <a class="marca" href="{{ url_for('inicio') }}"><span class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 14 C52.5 36 64 47.5 86 50 C64 52.5 52.5 64 50 86 C47.5 64 36 52.5 14 50 C36 47.5 47.5 36 50 14 Z" fill="currentColor"/></svg></span>
+      <span class="marca-nome">Projeto Canais<small>Estúdio</small></span></a>
+    <button type="button" class="botao-menu" aria-expanded="false" aria-controls="menu-lateral" data-menu>{{ icone('menu') }} Menu</button>
+  </div>
+  <nav class="menu" aria-label="Geral">
+    <a href="{{ url_for('inicio') }}" class="{{ 'ativo' if aba == 'inicio' }}">{{ icone('visao') }} Visão geral</a>
+    <a href="{{ url_for('perfis_pagina') }}" class="{{ 'ativo' if aba == 'perfis_pagina' }}">{{ icone('mais') }} Novo canal</a>
+    {% if whatsapp_visivel %}<a href="{{ url_for('whatsapp_pagina') }}" class="{{ 'ativo' if aba == 'whatsapp_pagina' }}" title="Vale para todos os canais">
+      {{ icone('mensagem') }} WhatsApp <i class="bolinha {{ 'ligado' if whatsapp_ligado }}"></i></a>{% endif %}
+  </nav>
   <p class="rotulo">Canais</p>
-  <nav class="perfis">
+  <nav class="perfis" aria-label="Canais">
     {% for item in perfis %}
     <a href="{{ url_for('painel', pid=item.id) }}" class="perfil {% if p and p.id == item.id %}ativo{% endif %}">
       <img src="{{ url_for('avatar', pid=item.id) }}" alt="">
       <span>{{ item.dados.nome }}<small>{{ item.dados.arroba }}</small></span>
       <i class="bolinha {% if item.dados.ativo %}ligado{% endif %}" title="{{ 'postando' if item.dados.ativo else 'pausado' }}"></i>
     </a>
+    {% else %}
+    <p class="lateral-vazio">Nenhum canal ainda.</p>
     {% endfor %}
-    <a href="{{ url_for('perfis_pagina') }}" class="novo-perfil">+ Novo canal</a>
-  </nav>
-  <nav class="menu" style="margin-top:6px">
-    {% if whatsapp_visivel %}<a href="{{ url_for('whatsapp_pagina') }}" class="{{ 'ativo' if request.endpoint == 'whatsapp_pagina' }}" title="Vale para todos os canais">
-      WhatsApp <i class="bolinha {{ 'ligado' if whatsapp_ligado }}" style="display:inline-block;margin-left:6px"></i></a>{% endif %}
   </nav>
   {% if avancado or guiado %}
-  <p class="rotulo">Geral</p>
-  <nav class="menu">
-    <a href="{{ url_for('progresso') }}">Progresso da configuração{% if guiado %} <span class="selo falta">guiado</span>{% endif %}</a>
+  <p class="rotulo">Sistema</p>
+  <nav class="menu" aria-label="Sistema">
+    <a href="{{ url_for('progresso') }}" class="{{ 'ativo' if aba == 'progresso' }}">{{ icone('progresso') }} Progresso{% if guiado %} <span class="selo falta">guiado</span>{% endif %}</a>
     {% if avancado %}
-    <a href="{{ url_for('chaves') }}">Chaves de serviços</a>
-    <a href="{{ url_for('configuracoes') }}">Configurações</a>
-    <a href="{{ url_for('saude') }}">Saúde do app{% if saude_problemas %} <span class="selo falta">{{ saude_problemas | length }}</span>{% endif %}</a>
+    <a href="{{ url_for('chaves') }}" class="{{ 'ativo' if aba == 'chaves' }}">{{ icone('chave') }} Chaves de serviços</a>
+    <a href="{{ url_for('configuracoes') }}" class="{{ 'ativo' if aba == 'configuracoes' }}">{{ icone('configuracoes') }} Configurações</a>
+    <a href="{{ url_for('saude') }}" class="{{ 'ativo' if aba == 'saude' }}">{{ icone('saude') }} Saúde do app{% if saude_problemas %} <span class="selo falta">{{ saude_problemas | length }}</span>{% endif %}</a>
     {% endif %}
   </nav>
   {% endif %}
   {% if saude_problemas and not avancado %}
-  <nav class="menu"><a href="{{ url_for('saude') }}" title="{{ saude_problemas | join(', ') }}">Saúde do app <span class="selo falta">{{ saude_problemas | length }}</span></a></nav>
+  <nav class="menu"><a href="{{ url_for('saude') }}" class="{{ 'ativo' if aba == 'saude' }}" title="{{ saude_problemas | join(', ') }}">{{ icone('saude') }} Saúde do app <span class="selo falta">{{ saude_problemas | length }}</span></a></nav>
   {% endif %}
   <div class="rodape-lateral">
-    <form method="post" action="{{ url_for('alternar_avancado') }}">
-      <button class="chave-avancado {{ 'ligado' if avancado }}" title="Mostra todas as telas e opções para quem quer ajustar cada detalhe">
-        <span></span>Modo avançado</button>
-    </form>
     <div class="seletor-tema" role="group" aria-label="Tema do Estúdio">
       <button type="button" data-escolher-tema="claro" aria-pressed="false">Claro</button>
       <button type="button" data-escolher-tema="escuro" aria-pressed="false">Escuro</button>
       <button type="button" data-escolher-tema="auto" aria-pressed="false" title="Segue o tema claro ou escuro do sistema">Automático</button>
     </div>
-    <a href="{{ url_for('sobre') }}">Sobre o projeto</a>
-    <p class="versao">v{{ autoria.VERSAO }}</p>
+    <form method="post" action="{{ url_for('alternar_avancado') }}">
+      <button class="chave-avancado {{ 'ligado' if avancado }}" title="Mostra todas as telas e opções para quem quer ajustar cada detalhe">
+        <span></span>Modo avançado</button>
+    </form>
+    <div class="rodape-linha">
+      <a href="{{ url_for('sobre') }}" class="{{ 'ativo' if aba == 'sobre' }}">{{ icone('sobre') }} Sobre o projeto</a>
+      <span class="versao">v{{ autoria.VERSAO }}</span>
+    </div>
   </div>
 </aside>
 <main class="conteudo">
+  <header class="barra-topo">
+    <nav class="trilha" aria-label="Você está em">
+      {% if p %}
+      <a href="{{ url_for('inicio') }}">Canais</a><span aria-hidden="true">/</span>
+      <a href="{{ url_for('painel', pid=p.id) }}">{{ d.nome }}</a><span aria-hidden="true">/</span>
+      <b>{{ ABAS.get(aba, 'Canal') }}</b>
+      {% else %}
+      <a href="{{ url_for('inicio') }}">Projeto Canais</a><span aria-hidden="true">/</span><b>{{ self.titulo() }}</b>
+      {% endif %}
+    </nav>
+    <div class="barra-acoes">
+      {% block acoes_topo %}
+      {% if p %}
+      <form method="post" action="{{ url_for('ativar', pid=p.id) }}">
+        <button class="interruptor {% if d.ativo %}ligado{% endif %}" title="{{ 'Pausar a postagem automática' if d.ativo else 'Ligar a postagem automática' }}">
+          <span></span>{{ 'No ar' if d.ativo else 'Pausado' }}
+        </button>
+      </form>
+      {% endif %}
+      {% endblock %}
+    </div>
+  </header>
+  <div class="pagina">
   {% if p %}
   <header class="topo">
     <div class="quem">
       <img src="{{ url_for('avatar', pid=p.id) }}" alt="">
-      <div><h1>{{ d.nome }}</h1><p>{{ d.arroba }} · {{ d.nicho or 'sem nicho' }}</p></div>
+      <div><h1>{{ d.nome }}</h1><p>{{ d.arroba }} · {{ d.nicho or 'sem nicho' }} · {{ 'postando sozinho' if d.ativo else 'postagem pausada' }}</p></div>
     </div>
-    <form method="post" action="{{ url_for('ativar', pid=p.id) }}">
-      <button class="interruptor {% if d.ativo %}ligado{% endif %}">
-        <span></span>{{ 'No ar: postando sozinho' if d.ativo else 'Pausado' }}
-      </button>
-    </form>
+    <a class="botao" href="{{ url_for('novo', pid=p.id) }}">{{ icone('mais') }} Novo vídeo</a>
   </header>
-  <nav class="abas">
-    {% set aba = request.endpoint %}
+  <nav class="abas" aria-label="Seções do canal">
     {% set trava = ' 🔒' if guiado else '' %}
-    <a href="{{ url_for('painel', pid=p.id) }}" class="{{ 'atual' if aba == 'painel' or (aba in ('ver','editar','lotes') and not avancado) }}">Início{{ trava }}</a>
-    <a href="{{ url_for('novo', pid=p.id) }}" class="{{ 'atual' if aba == 'novo' }}">Novo vídeo{{ trava }}</a>
-    <a href="{{ url_for('estatisticas', pid=p.id) }}" class="{{ 'atual' if aba in ('estatisticas','estatisticas_tela','comentarios','aprendizado') or (aba == 'historico' and not avancado) }}">Resultados</a>
-    <a href="{{ url_for('configurar', pid=p.id) }}" class="{{ 'atual' if aba == 'configurar' or (aba in ('conexoes','identidade_pagina','contas_criar') and not avancado) }}">Ajustes</a>
+    <a href="{{ url_for('painel', pid=p.id) }}" class="{{ 'atual' if aba == 'painel' or (aba in ('ver','editar','lotes') and not avancado) }}">{{ icone('inicio') }} Início{{ trava }}</a>
+    <a href="{{ url_for('novo', pid=p.id) }}" class="{{ 'atual' if aba == 'novo' }}">{{ icone('video') }} Novo vídeo{{ trava }}</a>
+    <a href="{{ url_for('estatisticas', pid=p.id) }}" class="{{ 'atual' if aba in ('estatisticas','estatisticas_tela','comentarios','aprendizado') or (aba == 'historico' and not avancado) }}">{{ icone('grafico') }} Resultados</a>
+    <a href="{{ url_for('configurar', pid=p.id) }}" class="{{ 'atual' if aba == 'configurar' or (aba in ('conexoes','identidade_pagina','contas_criar') and not avancado) }}">{{ icone('ajustes') }} Ajustes</a>
     {% if avancado %}
     <span class="abas-separador" title="Modo avançado"></span>
-    <a href="{{ url_for('fila', pid=p.id) }}" class="{{ 'atual' if aba in ('fila','ver','editar','lotes') }}">Fila{{ trava }}</a>
-    <a href="{{ url_for('conexoes', pid=p.id) }}" class="{{ 'atual' if aba == 'conexoes' }}">Conexões</a>
-    <a href="{{ url_for('contas_criar', pid=p.id) }}" class="{{ 'atual' if aba == 'contas_criar' }}">Criar contas</a>
-    <a href="{{ url_for('historico', pid=p.id) }}" class="{{ 'atual' if aba == 'historico' }}">Histórico{{ trava }}</a>
-    <a href="{{ url_for('identidade_pagina', pid=p.id) }}" class="{{ 'atual' if aba == 'identidade_pagina' }}">Identidade</a>
+    <a href="{{ url_for('fila', pid=p.id) }}" class="{{ 'atual' if aba in ('fila','ver','editar','lotes') }}">{{ icone('fila') }} Fila{{ trava }}</a>
+    <a href="{{ url_for('conexoes', pid=p.id) }}" class="{{ 'atual' if aba == 'conexoes' }}">{{ icone('conexoes') }} Conexões</a>
+    <a href="{{ url_for('contas_criar', pid=p.id) }}" class="{{ 'atual' if aba == 'contas_criar' }}">{{ icone('contas') }} Criar contas</a>
+    <a href="{{ url_for('historico', pid=p.id) }}" class="{{ 'atual' if aba == 'historico' }}">{{ icone('historico') }} Histórico{{ trava }}</a>
+    <a href="{{ url_for('identidade_pagina', pid=p.id) }}" class="{{ 'atual' if aba == 'identidade_pagina' }}">{{ icone('identidade') }} Identidade</a>
     {% endif %}
   </nav>
   {% endif %}
@@ -106,6 +139,7 @@
     {% for tipo, texto in mensagens %}<div class="aviso {{ tipo }}">{{ texto }}</div>{% endfor %}
   {% endwith %}
   {% block corpo %}{% endblock %}
+  </div>
 </main>
 {# comportamentos por data-* (a CSP bloqueia os atributos on*): static/estudio.js #}
 <script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='estudio.js', v=versao_app) }}"></script>

@@ -135,11 +135,17 @@
     {% if c.id == 'azure' %}</details>{% endif %}
   {% elif c.tipo == 'em_breve' %}
     {% if c.passos %}<p class="dica">{{ c.passos[0] }}</p>{% endif %}
-  {% elif c.id == 'n8n' and situacao != 'ok' %}
-    <form method="post" action="{{ url_for('ligar_n8n_agora', pid=p.id) }}"><button class="botao pequeno">Ligar o n8n agora</button></form>
+  {% elif c.id == 'agendador' %}
+    {% if automacao.n8n %}
+    <form method="post" action="{{ url_for('trocar_n8n', pid=p.id) }}"><button class="botao pequeno"
+      data-pergunta="Trocar o n8n pelo agendador do Projeto Canais? O agendador assume primeiro e só então o n8n é desligado. Longe das 12h e 19h.">Trocar o n8n pelo agendador</button></form>
+    <p class="dica">Nada é apagado: o n8n instalado e os dados dele ficam onde estão.</p>
+    {% elif situacao != 'ok' %}
+    <form method="post" action="{{ url_for('ligar_agendador', pid=p.id) }}"><button class="botao pequeno">Ligar o agendador</button></form>
     <p class="dica">Ele também liga sozinho toda vez que você abre o Projeto Canais.</p>
-    <details class="mais"><summary>Instalar do zero</summary>
-    <ol class="passos">{% for passo in c.passos %}<li>{{ passo }}</li>{% endfor %}</ol></details>
+    {% endif %}
+    {% if automacao.ultima and automacao.ultima.inicio %}<p class="dica">Última conferência da postagem:
+      {{ automacao.ultima.inicio[8:10] }}/{{ automacao.ultima.inicio[5:7] }} às {{ automacao.ultima.inicio[11:16] }} · {{ automacao.ultima.texto }}</p>{% endif %}
   {% elif c.passos and situacao != 'ok' %}
     <ol class="passos">{% for passo in c.passos %}<li>{{ passo }}</li>{% endfor %}</ol>
   {% endif %}
@@ -205,7 +211,7 @@
       <span class="estado {{ 'ok' if nuvem.configurada and not nuvem.erro else 'falta' }}">
         {% if nuvem.configurada and not nuvem.erro %}✓ ligada{% elif nuvem.configurada %}✗ com erro{% else %}✗ desligada{% endif %}</span>
     </header>
-    <p class="funcao">Reserva no GitHub Actions (com o n8n rodando lá) às 12:20 e 19:20. Se o PC já postou no horário,
+    <p class="funcao">Reserva no GitHub Actions às 12:20 e 19:20. Se o PC já postou no horário,
       ela não faz nada; se o PC estava desligado ou falhou, ela posta o próximo vídeo aprovado. Nunca posta duas vezes.</p>
     <p class="dica">💲 Grátis (cota do GitHub Actions). Criar vídeos continua no PC: a nuvem posta o que você já aprovou.</p>
     {% if nuvem.configurada and not nuvem.erro %}

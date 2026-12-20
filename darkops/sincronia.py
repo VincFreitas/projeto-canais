@@ -4,9 +4,11 @@
 
 - momento(): em que segundo da cena uma palavra (ou número) é falada, a partir dos tempos por
   palavra que o motor de voz devolve.
-- Efeitos sonoros (whoosh, pop, ding, thud, riser, impacto): o sintetizado daqui mais os sons CC0 do banco
-  assets/efeitos (efeitos.py), sorteados por vídeo. O riser termina no tempo do evento (a revelação), o resto
-  começa nele. A produção junta os eventos de todas as cenas numa única trilha que a mixagem final soma.
+- Efeitos sonoros (whoosh, pop, ding, thud, riser, impacto, tique): todos sintetizados aqui, cada tipo em algumas
+  versões (ruído novo, altura e duração um pouco diferentes), sorteadas por vídeo. Desde 2026-11-18 (decisão do
+  dono: ferramentas próprias no lugar das de terceiros) não entra som baixado. O riser termina no tempo do evento
+  (a revelação), o resto começa nele. A produção junta os eventos de todas as cenas numa única trilha que a
+  mixagem final soma.
 """
 import re
 import unicodedata
@@ -124,23 +126,21 @@ VOLUMES = {"whoosh": 0.22, "pop": 0.32, "ding": 0.26, "thud": 0.42, "riser": 0.2
 ANTES = {"riser"}  # som que termina no tempo do evento, em vez de começar nele
 
 
-def _carregar(arquivo: Path) -> np.ndarray:
-    with wave.open(str(arquivo)) as w:
-        dados = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768
-        if w.getnchannels() > 1:
-            dados = dados.reshape(-1, w.getnchannels()).mean(axis=1)
-    return dados
+SEMITONS = (0, -3, 2, -1, 4)  # versões de cada efeito: a mesma receita em alturas próximas, como fita mais rápida
+
+
+def _variar(som: np.ndarray, semitons: float) -> np.ndarray:
+    """O som tocado mais agudo e curto (semitons > 0) ou mais grave e longo (< 0)."""
+    if not semitons:
+        return som
+    fator = 2 ** (semitons / 12)
+    return np.interp(np.arange(max(int(len(som) / fator), 2)) * fator, np.arange(len(som)), som)
 
 
 def _variacoes(nome: str, rng) -> list[np.ndarray]:
-    """Sintetizado + os sons CC0 do banco (assets/efeitos), já no volume do tipo."""
-    from .efeitos import do_tipo
-    sons = [SONS[nome](rng)]
-    for arquivo in do_tipo(nome):
-        try:
-            sons.append(_carregar(arquivo))
-        except (OSError, wave.Error, EOFError):
-            continue
+    """As versões sintetizadas do tipo (ruído novo em cada uma), já no volume do tipo. Substituem o banco de sons
+    CC0 baixados, que existia só para o mesmo efeito não soar igual o vídeo inteiro."""
+    sons = [_variar(SONS[nome](rng), s) for s in SEMITONS]
     return [s / (np.abs(s).max() or 1) * VOLUMES[nome] for s in sons if len(s)]
 
 

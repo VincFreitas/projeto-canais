@@ -20,6 +20,7 @@ _PADROES = [
     (re.compile(r"\b1//0[A-Za-z0-9._\-]{20,}"), "***refresh-google***"),
     (re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}"), "***chave-google***"),
     (re.compile(r"\bsk[-_][A-Za-z0-9_\-]{20,}"), "***chave***"),  # sk-ant-... (Anthropic), sk_... (ElevenLabs)
+    (re.compile(r"\bLLM_\d{6,}_[A-Za-z0-9._\-]{8,}"), "***chave-meta***"),  # Meta Model API (reserva do Muse)
     (re.compile(r"\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}"), "***token-github***"),
     (re.compile(r"GOCSPX-[A-Za-z0-9_\-]{10,}"), "***segredo-google***"),
     (re.compile(r'("(?:access_token|refresh_token|client_secret|token|api_key|secret|password|senha)"\s*:\s*")[^"]+"',
@@ -42,7 +43,7 @@ def ocultar(texto) -> str:
 def link_publico(url: str) -> bool:
     """Link colado pelo usuário que o app vai abrir sozinho (referência, por exemplo): só http(s) para um endereço da
     internet. Recusa o próprio PC e a rede de casa (127.0.0.1, localhost, 192.168..., 10..., [::1]...): um link
-    desses faria o app pedir coisas ao n8n, ao Estúdio ou ao roteador em nome de quem colou (SSRF)."""
+    desses faria o app pedir coisas ao Estúdio ou ao roteador em nome de quem colou (SSRF)."""
     import ipaddress
     from urllib.parse import urlsplit
     try:

@@ -52,6 +52,8 @@ o cabeçalho, a barra de capítulos e a ressalva são automáticos e ficam fora 
 - `ressalva`: só quando a cena é lenda ou hipótese ("segundo a tradição", "segundo a hipótese", "escala exagerada").
 - `destaque`: palavra(s) consecutivas da fala que viram ênfase na legenda (ou `null` para nenhuma). Número não vira
   destaque: vira `Contador`.
+- `passos`: não escreva. As peças em degraus, como colagem animada à mão, são escolha do canal e vêm do
+  `prancha_passos` do roteiro (docs/movimento.md).
 
 ## Componentes (campo "c")
 Coordenadas em px do palco. Todo componente aceita `em`. Os que dizem "id" guardam a peça para `Mover`, `Corda`, `Prumo`...
@@ -122,8 +124,10 @@ de longe: o que identifica o objeto (nariz e testa de uma estátua, dentes de en
 ser grande e nítido.
 
 ## Regras
-- A peça entra na palavra em que é dita, não antes. Nenhum trecho de mais de 3,5 s sem algo se mover ou entrar.
-  Cena de mais de 4 s tem pelo menos 2 batidas (`em`).
+- A peça entra na palavra em que é dita, não antes. Nenhum trecho de mais de 3 s sem algo novo entrar ou começar a
+  se mover no desenho. O `prancha-testar` acusa isso como "sem nada novo no desenho". O respiro da câmera, um giro
+  contínuo e a legenda não contam. Cena de mais de 4 s tem pelo menos 2 batidas (`em`).
+- Antes da revelação, uma pausa de 0,3 a 0,75 s (nada entra) dá peso ao que vem; mais longa vira quadro parado.
 - O objeto principal persiste e se transforma entre cenas (mesma peça, mesma posição de chão); o mapa ou a peça da
   abertura volta no fim para fechar a promessa.
 - Texto na tela nunca repete a legenda; número sempre em algarismo com unidade, só os números da fala.

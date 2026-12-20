@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
-"""Animação das cenas pelo HyperFrames (HeyGen, Apache 2.0): HTML + GSAP renderizado em MP4, local e determinístico.
+"""Camada animada das cenas: HTML + GSAP por cima da cena-base, renderizada em MP4 pelo renderizador próprio.
 
 A cena-base continua sendo feita por render.cena (visual, movimento, card, palco, narrador), só que sem legenda.
-Por cima dela o HyperFrames põe a camada rica, sincronizada com o tempo de cada palavra:
-legenda que entra com desfoque e acende a palavra falada, título letra a letra na 1ª cena, palavra-herói com
-clarão e tremor (número vira contador), carimbo, termo fixo no topo, etiquetas com pino, poeira, grão e luz.
-O áudio da cena-base é devolvido no fim; a mixagem (música, efeitos, -14 LUFS) continua em render.juntar.
+Por cima dela a camada põe, sincronizado com o tempo de cada palavra: legenda que entra com desfoque e acende a palavra
+falada, título letra a letra na 1ª cena, palavra-herói com clarão e tremor (número vira contador), carimbo, termo fixo
+no topo, etiquetas com pino, poeira, grão e luz. O áudio da cena-base é devolvido no fim; a mixagem (música, efeitos,
+-14 LUFS) continua em render.juntar.
 
-Instalação: dados/apps/hyperframes-teste (npm hyperframes + gsap, ffmpeg e ffprobe em bin/, Node em dados/apps/node).
-Liga por canal com "animacao_motor": "hyperframes" no perfil (ou no roteiro). Se falhar, a produção volta ao antigo.
+Até 2026-11-18 o vídeo saía pelo HyperFrames (HeyGen); desde então sai por darkops/renderizador.py, com a mesma
+composição (decisão do dono: ferramentas próprias no lugar de terceiros). Precisa só do Chromium do projeto e do GSAP
+de web/ (apps.instalar_web). Liga por canal com "animacao_motor": "camada" no perfil (o antigo "hyperframes" continua
+valendo). Se falhar, a produção volta a cena ao modo antigo (legenda ASS).
 """
 import html
-import json
 import os
 import random
 import re
@@ -24,9 +25,15 @@ import imageio_ffmpeg
 
 from . import config, sistema
 
-PASTA = config.RAIZ / "dados" / "apps" / "hyperframes-teste"
-NODE = config.RAIZ / "dados" / "apps" / "node"
+GSAP = config.RAIZ / "web" / "node_modules" / "gsap" / "dist"  # o mesmo GSAP do palco 3D (licença gratuita)
+MOTORES = ("camada", "hyperframes")  # valores de "animacao_motor" que ligam a camada ("hyperframes" é o nome antigo)
 VERSAO = 5  # sobe quando a camada muda, para refazer as cenas guardadas
+
+
+def ligada(roteiro: dict) -> bool:
+    """O canal (ou o roteiro) pediu a camada animada."""
+    return roteiro.get("animacao_motor") in MOTORES
+
 
 # Princípios de movimento (docs/movimento.md): toda animação usa estes tempos e curvas, nunca valores soltos.
 # Rápido = reação a uma palavra; médio = entrada de elemento; lento = respiração do ambiente.
@@ -38,40 +45,9 @@ CURVA = {"entra": "back.out(1.8)",   # entra passando um pouco do ponto e assent
          "respira": "sine.inOut"}    # movimento contínuo de câmera e luz, nunca linear
 
 
-def node() -> str:
-    """O Node do projeto (dados/apps/node) ou o do sistema."""
-    from .apps import node_exe
-    return node_exe() or "node"
-
-
-def caminho_binarios(binarios: Path) -> str:
-    """PATH com o ffmpeg do HyperFrames e o Node na frente (separador do sistema: ; no Windows, : no resto)."""
-    return os.pathsep.join([str(binarios), str(Path(node()).parent), os.environ.get("PATH", "")])
-
-
-def env_render(binarios: Path) -> dict:
-    """Ambiente do `hyperframes render`: o Node e o ffmpeg do projeto. Desde a 0.9.40 o HyperFrames só acha o ffmpeg
-    pelo PATH em pastas do sistema, então o caminho vai também pelas variáveis próprias dele (a 0.9.9 as ignora)."""
-    return {**os.environ, "PATH": caminho_binarios(binarios), "DO_NOT_TRACK": "1", "HYPERFRAMES_SKIP_SKILLS": "1",
-            "HYPERFRAMES_FFMPEG_PATH": str(binarios / sistema.exe("ffmpeg")),
-            "HYPERFRAMES_FFPROBE_PATH": str(binarios / sistema.exe("ffprobe"))}
-
-
-def _x264() -> Path:
-    """bin-x264: o ffmpeg do projeto (libx264) no lugar do da placa, com o ffprobe do HyperFrames."""
-    pasta = PASTA / "bin-x264"
-    if not (pasta / sistema.exe("ffmpeg")).exists():
-        pasta.mkdir(parents=True, exist_ok=True)
-        shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), pasta / sistema.exe("ffmpeg"))
-        shutil.copy(PASTA / "bin" / sistema.exe("ffprobe"), pasta / sistema.exe("ffprobe"))
-    return pasta
-
-
 def disponivel() -> bool:
-    from .apps import node_exe
-    return bool(node_exe()) and all(p.exists() for p in (
-        PASTA / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs",
-        PASTA / "node_modules" / "gsap" / "dist" / "gsap.min.js", PASTA / "bin" / sistema.exe("ffprobe")))
+    from .renderizador import pronto
+    return (GSAP / "gsap.min.js").exists() and pronto()
 
 
 def _grupos(palavras: list[dict], maximo: int) -> list[list[dict]]:
@@ -325,60 +301,42 @@ def _html(base: str, palavras: list[dict], dur: float, W: int, H: int, indice: i
 """
 
 
-_X264 = [os.getenv("DARKOPS_HF_X264", "") == "1"]  # vira True sozinho se o codificador da placa de vídeo falhar
-
-
 def nucleos() -> int:
     return os.cpu_count() or 2
 
 
 def paralelo() -> int:
-    """Quantas camadas rodam ao mesmo tempo: uma a cada 4 processadores lógicos, de 1 a 3 (DARKOPS_HF_PARALELO fixa)."""
-    fixo = os.getenv("DARKOPS_HF_PARALELO", "").strip()
+    """Quantas cenas a produção renderiza ao mesmo tempo: uma a cada 4 processadores lógicos, de 1 a 3
+    (DARKOPS_CAMADA_PARALELO fixa; o antigo DARKOPS_HF_PARALELO também vale)."""
+    fixo = (os.getenv("DARKOPS_CAMADA_PARALELO") or os.getenv("DARKOPS_HF_PARALELO") or "").strip()
     return max(1, int(fixo)) if fixo.isdigit() else max(1, min(3, nucleos() // 4))
-
-
-def _render(pasta: Path, mudo: Path, chromes: int | None = None) -> subprocess.CompletedProcess:
-    """Chama o HyperFrames. O número de Chromes é fixo (por cena: processadores / 2 / camadas ao mesmo tempo, de 1 a
-    3): com ele o HyperFrames não gasta uns 7 s medindo a máquina para escolher sozinho."""
-    binarios = _x264() if _X264[0] else PASTA / "bin"
-    env = env_render(binarios)
-    chromes = chromes or max(1, min(3, nucleos() // (2 * paralelo())))
-    return subprocess.run([node(), str(PASTA / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs"),
-                           "render", str(pasta), "-o", str(mudo), "--quality", "looks", "--workers", str(chromes)],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=1800,
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-
 
 
 def cena(base: Path, palavras: list[dict], dur: float, largura: int, altura: int, indice: int, saida: Path, *,
          cor: str = "#FFE500", fonte: str = "Arial Black", semente: str = "", etiqueta: str | None = None,
          titulo: list[str] | None = None, destaque=None, termo=None, selo=None, rotulos=None, maximo: int = 3,
-         baixo: bool = False, pixel: int = 0, entrada: bool = True) -> float:
+         baixo: bool = False, pixel: int = 0, entrada: bool = True, abas: int | None = None) -> float:
     """Põe a camada animada sobre a cena-base (mp4 com a narração) e grava em saida. Devolve a duração."""
+    from . import renderizador
     from .render import duracao
-    pasta = saida.parent / f"hf-{saida.stem}"
+    pasta = saida.parent / f"camada-{saida.stem}"
     shutil.rmtree(pasta, ignore_errors=True)
     pasta.mkdir(parents=True)
-    shutil.copy(PASTA / "node_modules" / "gsap" / "dist" / "gsap.min.js", pasta / "gsap.min.js")
-    shutil.copy(base, pasta / "base.mp4")
-    (pasta / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}), encoding="utf-8")
-    (pasta / "index.html").write_text(
-        _html("base.mp4", palavras, dur, largura, altura, indice, cor=cor, fonte=fonte, semente=semente,
-              etiqueta=etiqueta, titulo=titulo or [], destaque=destaque, termo=termo, selo=selo, rotulos=rotulos,
-              maximo=maximo, baixo=baixo, pixel=pixel, entrada=entrada), encoding="utf-8")
-    mudo = pasta / "mudo.mp4"
-    proc = _render(pasta, mudo)
-    if (proc.returncode != 0 or not mudo.exists()) and not _X264[0]:
-        # PC sem codificador de vídeo na placa: o ffmpeg do HyperFrames não tem libx264; tenta com o do projeto
-        _X264[0] = True
-        proc = _render(pasta, mudo)
-    if proc.returncode != 0 or not mudo.exists():
-        raise RuntimeError(f"HyperFrames falhou na cena {indice}: {(proc.stderr or proc.stdout)[-400:]}")
-    # devolve o som da cena-base e reencoda em H.264 (o ffmpeg do projeto tem libx264)
-    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(mudo),
-                    "-i", str(base), "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
-                    "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", "30", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-                    "-ac", "2", "-t", f"{dur:.3f}", str(saida)], check=True)  # mesmos parâmetros de render.cena
-    shutil.rmtree(pasta, ignore_errors=True)
+    try:
+        shutil.copy(GSAP / "gsap.min.js", pasta / "gsap.min.js")
+        shutil.copy(base, pasta / "base.mp4")
+        (pasta / "index.html").write_text(
+            _html("base.mp4", palavras, dur, largura, altura, indice, cor=cor, fonte=fonte, semente=semente,
+                  etiqueta=etiqueta, titulo=titulo or [], destaque=destaque, termo=termo, selo=selo, rotulos=rotulos,
+                  maximo=maximo, baixo=baixo, pixel=pixel, entrada=entrada), encoding="utf-8")
+        mudo = pasta / "mudo.mp4"
+        # a produção já roda paralelo() cenas ao mesmo tempo: os Chromiums se dividem entre elas
+        renderizador.renderizar(pasta / "index.html", mudo, largura, altura, duracao=dur,
+                                abas=abas or max(1, renderizador.trabalhadores() // paralelo()))
+        # o vídeo já sai em H.264 com os parâmetros de render.cena: só devolve o som da cena-base
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-i", str(mudo),
+                        "-i", str(base), "-map", "0:v", "-map", "1:a?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-ar", "48000", "-ac", "2", "-t", f"{dur:.3f}", str(saida)], check=True, **sistema.sem_janela())
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
     return duracao(saida)

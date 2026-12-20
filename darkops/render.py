@@ -470,3 +470,28 @@ def juntar(cenas: list[Path], musica: Path | str | None, saida: Path, volume_mus
     from .autoria import metadados_video
     rodar([*entradas, "-filter_complex", filtro, "-map", mapa_video, "-map", "[a]", *codec,
            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", *metadados_video(), "-movflags", "+faststart", str(saida)])
+
+
+LOOP_S = 0.4  # o fim funde no primeiro quadro (fim em loop): no Reel, o vídeo recomeça sem corte visível
+
+
+def emendar_loop(video: Path, fusao: float = LOOP_S) -> None:
+    """Fim em loop (palavra.GANCHOS "loop"): os últimos `fusao` segundos fundem no primeiro quadro do vídeo e o som
+    termina num fade curto, para o Reel recomeçar sem corte. Regrava o arquivo no lugar, com os parâmetros do juntar.
+    A fala que emenda no começo vem do roteiro (a última frase se completa com a primeira)."""
+    video = Path(video)
+    total = duracao(video)
+    if total <= fusao * 3:
+        return
+    t0 = total - fusao
+    temporario = video.with_name(video.stem + "-loop.mp4")
+    filtro = (f"[1:v]trim=end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={total:.3f},"
+              f"format=yuva420p,fade=t=in:st={t0:.3f}:d={fusao:.3f}:alpha=1[primeiro];"
+              f"[0:v][primeiro]overlay=shortest=1,format=yuv420p[v];"
+              f"[0:a]afade=t=out:st={max(0.0, total - 0.3):.3f}:d=0.3[a]")
+    from .autoria import metadados_video
+    rodar(["-i", str(video), "-i", str(video), "-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
+           "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "12M", "-bufsize", "24M",
+           "-pix_fmt", "yuv420p", "-r", str(FPS), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+           *metadados_video(), "-movflags", "+faststart", str(temporario)])
+    temporario.replace(video)

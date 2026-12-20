@@ -3,9 +3,10 @@
 """Narração com motores plugáveis e legendas ASS sincronizadas por palavra.
 
 Motores:
-- edge: vozes neurais da Microsoft via edge-tts. Grátis, mas é um serviço não oficial
-  que às vezes recusa conexões; em 'auto' cai para o Piper.
-- piper: offline, grátis, roda na máquina. Qualidade média.
+- edge: vozes neurais da Microsoft via edge-tts. Grátis, mas é um serviço não oficial, sem contrato de uso
+  comercial, que às vezes recusa conexões. Só para quem escolhe de propósito (a tela e o diagnóstico avisam).
+- piper: offline, grátis, roda na máquina. Qualidade média. A voz pt_BR-faber tem gravações CC BY na cadeia de
+  treino (e a base lessac nas cópias antigas): também só de propósito, com aviso.
 - elevenlabs: pago (ELEVENLABS_API_KEY), melhor qualidade, tempos por caractere.
 - azure: oficial da Microsoft (AZURE_SPEECH_KEY + AZURE_SPEECH_REGION), mesmas vozes do edge,
   camada grátis de 500 mil caracteres/mês.
@@ -307,6 +308,47 @@ def _kokoro(texto: str, voz: str, velocidade: str, base: Path) -> tuple[Path, li
 
 MOTORES = {"edge": _edge, "piper": _piper, "elevenlabs": _elevenlabs, "azure": _azure, "chirp": _chirp,
            "gemini": _gemini, "chatterbox": _chatterbox, "kokoro": _kokoro}
+# motores sem garantia para vídeo monetizado: continuam funcionando para quem escolheu, com aviso na tela e no
+# diagnóstico (decisão do dono em 2026-11-18); o motor auto nunca cai mais neles
+SEM_USO_COMERCIAL = {
+    "edge": "o edge-tts usa o serviço de leitura do navegador Edge, sem contrato de uso comercial",
+    "piper": "a voz Piper pt_BR-faber tem gravações CC BY na cadeia de treino (e a base lessac nas cópias antigas)",
+}
+
+
+
+def aviso_uso_comercial(motor: str | None) -> str:
+    """Aviso para o canal que escolheu de propósito um motor sem garantia de uso comercial ('' = nenhum)."""
+    motivo = SEM_USO_COMERCIAL.get(str(motor or ""))
+    if not motivo:
+        return ""
+    return (f"Atenção: {motivo}. Continua funcionando, mas para vídeo monetizado troque por uma voz do Azure (com a "
+            "chave grátis) ou pelo Kokoro, no seu PC.")
+
+def _genero(voz: str | None, cod: str) -> str:
+    """'F', 'M' ou '' da voz do canal (Azure ou Kokoro), para a reserva manter o gênero."""
+    v = str(voz or "")
+    if len(v) > 2 and v[2] == "_" and v[1] in "fm":  # Kokoro: pf_dora, pm_alex
+        return v[1].upper()
+    from . import vozes
+    for item in vozes.azure(cod):
+        if item["voz"] == v:
+            return item["genero"]
+    return ""
+
+
+def reserva(voz: str | None, idioma: str) -> tuple[str, str]:
+    """(motor, voz) que entra no lugar da voz do canal quando falta a chave do Azure ou ele sai do ar: o Kokoro
+    (Apache 2.0, no PC), no mesmo gênero da voz do canal quando a língua tem as duas."""
+    from . import voz_local
+    if voz_local.tem_voz() and idioma[:2] in voz_local.VOZ_PADRAO:
+        if voz and _serve("kokoro", voz):
+            return "kokoro", voz
+        genero = _genero(voz, _locale(idioma[:2])).lower()
+        mesmo = [v for v in voz_local.VOZES_PT if v[1] == genero] if idioma[:2] == "pt" and genero else []
+        return "kokoro", (mesmo[0] if mesmo else voz_local.VOZ_PADRAO[idioma[:2]])
+    raise SystemExit(f"sem a chave do Azure, a língua '{idioma}' não tem voz de reserva: cole a chave do Azure "
+                     "(Conexões > Voz), rode `python -m darkops instalar-voz-local` ou escolha outro motor nos Ajustes")
 
 
 def voz_padrao(motor: str, idioma: str) -> str:
@@ -343,28 +385,127 @@ def _serve(motor: str, voz: str) -> bool:
     return True
 
 
+# ---------- pronúncia ----------
+# "pronuncia" no roteiro ({"texto como está": "como a voz fala"}, no roteiro inteiro e por cena) muda só o que a voz
+# lê; a legenda, a camada e a Prancha continuam com o texto original. Ex.: {"1839": "mil oitocentos e trinta e
+# nove", "NASA": "Nasa", "km/h": "quilômetros por hora"}. Ideia vista num concorrente (máquina de reels, 2026-11-23).
+
+PRONUNCIA_MAX = 120  # caracteres por trecho e por leitura: é para uma palavra ou expressão, não para uma frase
+
+
+def pronuncia_da_cena(roteiro: dict, cena: dict) -> dict[str, str]:
+    """Trocas que valem na cena: as do roteiro inteiro e, por cima, as da própria cena."""
+    trocas: dict[str, str] = {}
+    for fonte in (roteiro.get("pronuncia"), cena.get("pronuncia")):
+        if isinstance(fonte, dict):
+            trocas.update({str(k).strip()[:PRONUNCIA_MAX]: " ".join(str(v).split())[:PRONUNCIA_MAX]
+                           for k, v in fonte.items() if str(k).strip() and str(v).strip()})
+    return trocas
+
+
+def falado(texto: str, pronuncia: dict[str, str] | None) -> tuple[str, list[tuple[int, int, int, int]]]:
+    """O texto que a voz lê e os trechos trocados (início e fim no texto da legenda, início e fim no falado).
+
+    Só troca o trecho inteiro (não pega "1839" dentro de "18390"), com maiúsculas iguais; a chave mais longa ganha."""
+    trocas = pronuncia or {}
+    achados: list[tuple[int, int, str]] = []
+    for chave in sorted(trocas, key=len, reverse=True):
+        for m in re.finditer(r"(?<!\w)" + re.escape(chave) + r"(?!\w)", texto):
+            if all(m.end() <= a or m.start() >= b for a, b, _ in achados):
+                achados.append((m.start(), m.end(), trocas[chave]))
+    saida, mapa, pos = "", [], 0
+    for a, b, fala in sorted(achados):
+        saida += texto[pos:a]
+        mapa.append((a, b, len(saida), len(saida) + len(fala)))
+        saida += fala
+        pos = b
+    return saida + texto[pos:], mapa
+
+
+def _no_falado(x: int, mapa: list[tuple[int, int, int, int]]) -> int:
+    """Posição de um caractere do texto da legenda no texto falado (dentro de um trecho trocado, proporcional)."""
+    desloc = 0
+    for a, b, fa, fb in mapa:
+        if x <= a:
+            break
+        if x < b:
+            return fa + round((x - a) * (fb - fa) / (b - a))
+        desloc = fb - b
+    return x + desloc
+
+
+def _voltar(palavras: list[dict], texto: str, fala: str, mapa: list[tuple[int, int, int, int]]) -> list[dict]:
+    """Os tempos medidos no texto falado passam para as palavras do texto da legenda.
+
+    Cada palavra falada é achada no texto falado, em ordem; cada palavra da legenda fica do início da primeira à
+    fim da última palavra falada que cai no trecho dela. "1839" falado em 6 palavras vira uma palavra só, com o
+    tempo das 6. Palavra que não achou par fica entre as vizinhas."""
+    baixo, cursor, faladas = fala.lower(), 0, []
+    for p in palavras:
+        alvo = str(p.get("texto", "")).strip().lower()
+        k = baixo.find(alvo, cursor) if alvo else -1
+        if k >= 0:
+            cursor = k + len(alvo)
+            faladas.append((k, cursor, float(p["inicio"]), float(p["fim"])))
+    saida: list[dict] = []
+    for m in re.finditer(r"\S+", texto):
+        a, b = _no_falado(m.start(), mapa), _no_falado(m.end(), mapa)
+        dentro = [f for f in faladas if f[0] < b and f[1] > a]
+        saida.append({"texto": m.group(), "inicio": min(f[2] for f in dentro) if dentro else None,
+                      "fim": max(f[3] for f in dentro) if dentro else None})
+    comeco = float(palavras[0]["inicio"]) if palavras else 0.0
+    final = float(palavras[-1]["fim"]) if palavras else 0.0
+    i = 0
+    while i < len(saida):  # palavras sem par: dividem o espaço entre a vizinha de antes e a de depois
+        if saida[i]["inicio"] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(saida) and saida[j]["inicio"] is None:
+            j += 1
+        de = saida[i - 1]["fim"] if i else comeco
+        ate = saida[j]["inicio"] if j < len(saida) else max(final, de)
+        passo = max(ate - de, 0.0) / (j - i)
+        for k in range(i, j):
+            saida[k]["inicio"], saida[k]["fim"] = de + passo * (k - i), de + passo * (k - i + 1)
+        i = j
+    for anterior, atual in zip(saida, saida[1:]):  # a ordem nunca volta para trás
+        atual["inicio"] = max(atual["inicio"], anterior["inicio"])
+        atual["fim"] = max(atual["fim"], atual["inicio"])
+    return saida
+
+
 def narrar(texto: str, motor: str, voz: str | None, velocidade: str, idioma: str,
-           base: Path) -> tuple[Path, list[dict]]:
+           base: Path, pronuncia: dict[str, str] | None = None) -> tuple[Path, list[dict]]:
     """Gera o áudio da cena e os tempos de cada palavra. Reaproveita se nada mudou.
 
-    motor 'auto' = Azure se houver chave no .env, senão edge; se o serviço falhar, Piper offline.
+    motor 'auto' = Azure se houver chave no .env, senão o Kokoro no PC (do mesmo gênero da voz do canal); se o Azure
+    falhar, também o Kokoro. O edge-tts e a voz Piper faber não entram na reserva.
+    pronuncia = trocas de pronúncia da cena (pronuncia_da_cena): a voz lê o texto trocado e as palavras devolvidas
+    são as do texto original, com o tempo medido na fala.
     """
+    legenda_txt = texto
+    texto, mapa = falado(texto, pronuncia)
     if motor == "auto":
-        escolhido = "azure" if config.AZURE_SPEECH_KEY and config.AZURE_SPEECH_REGION else "edge"
+        escolhido = "azure" if config.AZURE_SPEECH_KEY and config.AZURE_SPEECH_REGION else "reserva"
     else:
         escolhido = motor
+    if motor == "auto" and escolhido == "reserva":
+        escolhido, voz = reserva(voz, idioma)
     if escolhido == "chatterbox" and voz == "minha-voz":  # a voz do dono, na língua do roteiro
         voz = f"{idioma[:2]}|minha-voz"
     marcas = base.with_suffix(".json")
-    assinatura = {"texto": texto, "motor": motor, "voz": voz, "velocidade": velocidade}
+    assinatura = {"texto": legenda_txt, "motor": motor, "voz": voz, "velocidade": velocidade}
+    if mapa:  # sem troca, a assinatura fica igual à de antes e o áudio já feito é reaproveitado
+        assinatura["fala"] = texto
     if voz and voz.endswith("|minha-voz") and config.MINHA_VOZ.is_file():  # gravação nova refaz a narração
         assinatura["referencia"] = config.MINHA_VOZ.stat().st_mtime
     if marcas.exists():
         salvo = json.loads(marcas.read_text(encoding="utf-8"))
         audio = base.with_name(salvo.get("arquivo") or "_")
-        # áudio do Piper feito como reserva é refeito quando o motor preferido voltar
-        reserva = salvo.get("motor_usado") != escolhido
-        if salvo.get("assinatura") == assinatura and audio.is_file() and not reserva:
+        # áudio feito pela reserva (Kokoro no lugar do Azure) é refeito quando o motor preferido voltar
+        foi_reserva = salvo.get("motor_usado") != escolhido
+        if salvo.get("assinatura") == assinatura and audio.is_file() and not foi_reserva:
             return audio, salvo["palavras"]
 
     if escolhido not in MOTORES:
@@ -377,16 +518,30 @@ def narrar(texto: str, motor: str, voz: str | None, velocidade: str, idioma: str
         else:
             audio, palavras = MOTORES[escolhido](texto, voz or voz_padrao(escolhido, idioma), velocidade, base)
     except (ConnectionError, requests.RequestException) as erro:
-        if motor != "auto":
+        if motor != "auto" or escolhido != "azure":
             raise
-        print(f"  {str(erro)[:120]}\n  usando Piper (offline)")
-        voz_piper = voz if voz and voz in VOZES_PIPER.values() else voz_padrao("piper", idioma)
-        audio, palavras = _piper(texto, voz_piper, velocidade, base)
-        escolhido = "piper"
+        escolhido, voz_reserva = reserva(voz, idioma)
+        print(f"  {str(erro)[:120]}\n  usando a voz {voz_reserva} no PC ({escolhido})")
+        audio, palavras = MOTORES[escolhido](texto, voz_reserva, velocidade, base)
+    if mapa:
+        palavras = _voltar(palavras, legenda_txt, texto, mapa)
     marcas.write_text(json.dumps({"assinatura": assinatura, "arquivo": audio.name, "palavras": palavras,
                                   "motor_usado": escolhido},
                                  ensure_ascii=False), encoding="utf-8")
     return audio, palavras
+
+
+def fala_da_cena(roteiro: dict, cena: dict, i: int, pasta_roteiro: Path, motor: str, voz: str | None,
+                 velocidade: str, idioma: str, obra: Path) -> tuple[Path, list[dict]]:
+    """O áudio e as palavras de uma cena: o trecho gravado (cenas[].audio, da narração pronta ou da narração gravada
+    pelo dono, com cenas[].palavras já medidas) ou a voz do canal. Antes, a Prancha sempre chamava a voz sintética."""
+    if cena.get("audio"):
+        audio = (Path(pasta_roteiro) / cena["audio"]).resolve()
+        if not audio.exists():
+            raise SystemExit(f"Cena {i}: áudio não encontrado: {audio}")
+        return audio, cena.get("palavras") or []
+    return narrar(str(cena["texto"]).strip(), motor, voz, velocidade, idioma, obra / "audio" / f"{i:02d}",
+                  pronuncia_da_cena(roteiro, cena))
 
 
 async def _vozes(prefixo: str) -> list[str]:

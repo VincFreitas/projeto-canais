@@ -8,7 +8,7 @@ function Falhou($msg) { Write-Host "ERRO: $msg"; exit 1 }  # codigo de saida != 
 
 # Tudo que a automacao precisa e instalado sozinho, dentro da pasta do projeto (dados\apps): sem administrador,
 # sem mexer no PATH e longe do AppData (o terminal do app Claude desvia o AppData para uma pasta virtual).
-# Fica com o usuario so o que e conta: login do Claude Code, conta do n8n, chaves e contas das plataformas.
+# Fica com o usuario so o que e conta: login do Claude Code, chaves e contas das plataformas.
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $apps = Join-Path $PSScriptRoot "dados\apps"
 $pythonVersao = "3.13.7"
@@ -79,7 +79,7 @@ if ($Atalhos -match 'menu') { $opcoes += '--menu-iniciar' }
 if ($Atalhos -match 'barra') { $opcoes += '--barra-de-tarefas' }
 if ($opcoes.Count -gt 0) { & $py -m darkops atalhos @opcoes }
 
-# Node.js portatil, n8n (com o workflow importado e ligado, iniciando com o Windows) e Claude Code.
+# Node.js portatil, Claude Code e o agendador da postagem (tarefa do Windows, sem janela; o n8n nao e mais usado).
 # Cada etapa e independente; o que falhar aparece no diagnostico e basta rodar o instalador de novo.
 if (-not $SemApps) {
     & $py -m darkops instalar-apps

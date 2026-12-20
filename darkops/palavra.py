@@ -92,8 +92,10 @@ GANCHOS = {
     "enviar": "Pedir para mandar o vídeo para alguém",
     "app": "Divulgar o Projeto Canais (quem comenta a palavra recebe o link)",
     "legenda": "Sem chamada falada (o convite fica na descrição)",
+    "loop": "Fim em loop: a última frase emenda na primeira e o vídeo recomeça sem corte",
 }
 GANCHO_PADRAO = "comentario"
+SEM_CHAMADA = ("legenda", "loop")  # fins sem chamada falada: o convite para comentar fica na descrição
 
 _INSTRUCAO = {
     "comentario": ("a ÚLTIMA frase pede um comentário com UMA palavra ligada ao assunto do vídeo, sempre em MAIÚSCULAS "
@@ -104,12 +106,20 @@ _INSTRUCAO = {
                "ainda acha que raio não cai duas vezes no mesmo lugar»)"),
     "legenda": ("sem chamada falada, a ÚLTIMA frase fecha o assunto com a revelação ou com a opinião do canal; o "
                 "convite para comentar fica só na descrição"),
+    # reel cíclico (visto no concorrente Fabio-araujo-silva/maquina-de-reels, 2026-11-23): quem assiste até o fim cai
+    # de novo no começo sem perceber, e a revisualização conta para o alcance
+    "loop": ("fim em LOOP: sem chamada falada, a ÚLTIMA frase fica incompleta e se completa com a PRIMEIRA frase do "
+             "vídeo, que é a mesma do gancho (ex.: a 1ª é «Esse pilar não enferruja há mil e seiscentos anos.» e a "
+             "última termina em «...e é por isso que»). A última frase não termina com ponto. O convite para comentar "
+             "fica só na descrição"),
 }
 _DESCRICAO = {
     "comentario": "A chamada da descrição pede o comentário com a mesma palavra em MAIÚSCULAS do fim do vídeo. ",
     "pergunta": "A chamada da descrição repete a pergunta do fim do vídeo. ",
     "enviar": "A chamada da descrição pede para mandar o vídeo para alguém, como no fim do vídeo. ",
     "legenda": "O vídeo não tem chamada falada: a descrição termina com uma pergunta ligada ao assunto. ",
+    "loop": ("O vídeo termina emendando no começo (loop), sem chamada falada: a descrição termina com uma pergunta "
+             "ligada ao assunto. "),
 }
 
 

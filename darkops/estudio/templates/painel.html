@@ -117,7 +117,7 @@
           <span class="ok-x {{ 'sim' if r.nivel == 'ok' else 'nao' }}">{{ '✓' if r.nivel == 'ok' else '✗' }} {{ r.prontos }}/{{ r.total }}</span></li>
         {% endfor %}
       </ul>
-      <p class="dica">Automação (n8n): {{ 'ligada' if n8n else 'desligada' }}</p>
+      <p class="dica">Postagem automática: {{ automacao.texto }}</p>
     </section>
     {% if falhas %}
     <section class="cartao">

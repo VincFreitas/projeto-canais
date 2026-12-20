@@ -31,9 +31,8 @@ Estas são as proteções em vigor e o motivo de cada uma.
 - Tudo vai para `dados/apps/` (fora do Git), sem administrador e sem mexer no PATH do Windows.
 - **Python** (só se faltar): instalador oficial do python.org, aceito só com assinatura digital válida da Python Software Foundation.
 - **Node.js**: zip oficial do nodejs.org, conferido pelo SHA-256 do `SHASUMS256.txt` publicado e pela assinatura da OpenJS Foundation no `node.exe`.
-- **n8n**: `npm install --prefix dados/apps/n8n` do registro oficial do npm, travado na versão principal 2 (a atualização só sobe dentro dela).
 - **Claude Code**: instalador oficial da Anthropic (`claude.ai/install.ps1`); o `claude.exe` só é aceito com a assinatura da Anthropic.
-- O n8n é aberto pelo atalho de logon via `explorer.exe`, para não ficar preso à árvore de processos de um agente (no app Claude, morreria junto com o app).
+- O n8n não é mais instalado nem ligado no PC (decisão do dono em 2026-11-18): quem posta é o agendador próprio, uma tarefa do sistema só do usuário (sem administrador), que roda `pythonw -m darkops agendador --rodar` na pasta do projeto, sem janela e sem shell entre os passos.
 
 ### Contas por login (`darkops/contas.py`)
 - **GitHub**: o GitHub CLI portátil (release oficial, conferido pelo SHA-256 da API do GitHub) faz o login por código de dispositivo, com os escopos `repo` e `workflow`. O acesso fica no Gerenciador de Credenciais do Windows e no `.env` (`NUVEM_TOKEN`). Ele vale para todos os seus repositórios, mais do que o token fine-grained manual. Quem quiser o mínimo usa "Ou faça à mão".
@@ -43,7 +42,7 @@ Estas são as proteções em vigor e o motivo de cada uma.
 ## Tokens e chaves
 
 - `.env` e `credenciais/` ficam fora do Git (`.gitignore`); o histórico foi conferido em 2026-10-24 e não tem chave nem token.
-- Mensagens de erro, avisos das estatísticas e `falhas.log` passam por `seguranca.ocultar()`, que troca por `***` qualquer parâmetro de endereço com nome de segredo (`access_token`, `fb_exchange_token`, `client_secret`, `password`, `key`...), os mesmos campos em JSON e em dicionário do Python, cabeçalhos de chave (`xi-api-key`, `x-goog-api-key`...), tokens da Meta, do Google e do GitHub e chaves de API (`AIza...`, `sk-...`, `sk_...`).
+- Mensagens de erro, avisos das estatísticas e `falhas.log` passam por `seguranca.ocultar()`, que troca por `***` qualquer parâmetro de endereço com nome de segredo (`access_token`, `fb_exchange_token`, `client_secret`, `password`, `key`...), os mesmos campos em JSON e em dicionário do Python, cabeçalhos de chave (`xi-api-key`, `x-goog-api-key`...), tokens da Meta, do Google e do GitHub e chaves de API (`AIza...`, `sk-...`, `sk_...`, `LLM_...` da Meta Model API).
 - Links que o app abre sozinho a partir do que você colou (vídeos de referência, lives dos cortes) só podem ser http(s) de um site da internet (`seguranca.link_publico`): endereços do próprio PC e da rede de casa são recusados (**SSRF**), e um "link" começando com `-` não vira opção do yt-dlp.
 - A tela de chaves só mostra o valor das variáveis que não são segredo.
 - **Cofre** (`darkops/cofre.py`, 2026-11-12): os tokens dos canais, tudo em `credenciais/` e os valores secretos do `.env` ficam cifrados no disco (XSalsa20-Poly1305, SecretBox do PyNaCl).
@@ -59,7 +58,7 @@ Estas são as proteções em vigor e o motivo de cada uma.
   - falhas conhecidas (OSV.dev e `npm audit`);
   - teste real das travas do Estúdio (Host de fora e POST sem Origin precisam dar 403).
   - No GitHub, `pip-audit` e o Dependabot fazem o mesmo para o repositório público.
-- **Atualizações autônomas** (todo dia): tudo de terceiros com versão nova é instalado sozinho, grupo por grupo, e o app é conferido de verdade em seguida (importa todo o código, desenha imagem, abre o Chromium do palco, roda os testes, faz uma cena do HyperFrames e confere o n8n de pé). O que quebrar volta para a versão anterior e a versão fica recusada até sair outra. Downloads conferidos: Node pelo SHA-256 do nodejs.org e a assinatura da OpenJS Foundation, sd.cpp pelo SHA-256 publicado no GitHub, Python pela assinatura da Python Software Foundation. Nada roda com vídeo sendo feito nem perto de um horário de postagem. Desliga em Saúde do app.
+- **Atualizações autônomas** (todo dia): tudo de terceiros com versão nova é instalado sozinho, grupo por grupo, e o app é conferido de verdade em seguida (importa todo o código, desenha imagem, abre o Chromium do palco, roda os testes, faz uma cena da camada animada pelo renderizador próprio). O que quebrar volta para a versão anterior e a versão fica recusada até sair outra. Downloads conferidos: Node pelo SHA-256 do nodejs.org e a assinatura da OpenJS Foundation, sd.cpp pelo SHA-256 publicado no GitHub, Python pela assinatura da Python Software Foundation. Nada roda com vídeo sendo feito nem perto de um horário de postagem. Desliga em Saúde do app.
 - **Repositório público:** a `main` tem regra que bloqueia force push e exclusão. Pull request do Dependabot só entra com os testes verdes nos três sistemas e nos três navegadores.
 - Criar conta, senha, códigos por SMS ou e-mail, CAPTCHA e chaves secretas são sempre com você. Com a skill `/conectar-contas`, o agente pode fazer no seu Chrome as telas de configuração e clicar em Permitir nas autorizações do seu próprio app, só depois do seu ok no chat.
 
@@ -78,28 +77,35 @@ Estas são as proteções em vigor e o motivo de cada uma.
   - um ambiente sem as chaves do `.env`.
 
   Um comentário ou página com instrução escondida não consegue ler nem vazar segredo.
+- **Reserva do Muse** (`darkops/muse.py`, 2026-12-06): quando o Claude bate no limite, a mesma chamada roda no Claude Code apontado para a API da Meta, com o mesmo pedido, as mesmas ferramentas e a mesma lista negada.
+  - Só nessa chamada a chave `META_MODEL_API_KEY` entra no ambiente do Claude Code, como `ANTHROPIC_AUTH_TOKEN`, que é como ele fala com a Meta. Nenhuma ferramenta da tarefa lê o ambiente: o Bash, quando existe, só roda os comandos do app.
+  - `seguranca.ocultar()` troca qualquer `LLM_<id>_<segredo>` por `***chave-meta***`, e a integridade acusa esse formato num arquivo versionado.
+  - Só o modo Standard é usado: no Contributor, a Meta treinaria os modelos dela com os pedidos, que levam comentários de espectadores.
+  - O gasto tem teto mensal (`MUSE_TETO_MES_USD`, padrão US$ 20).
 - Descrição, análise, comentários e ajuste do canal ("Como você quer o canal?") rodam com `--tools ""`, sem ferramenta nenhuma: só devolvem texto.
-- O nome do arquivo da fila vai dentro do comando do n8n e da nuvem, então nada de `$`, crase, aspas, `%`, `!`, `&`, `|`, `;`, `<`, `>`, `^` nem quebra de linha (`fila.seguro_para_comando`); a mensagem de erro do nó Registrar falha passa pelo mesmo filtro e troca `\` por `/` (no sh, uma barra invertida no fim escaparia a aspa). Roteiro com slug, palco ou mídia fora do projeto é recusado antes de produzir.
+- O nome do arquivo da fila vai dentro do comando do n8n da nuvem, então nada de `$`, crase, aspas, `%`, `!`, `&`, `|`, `;`, `<`, `>`, `^` nem quebra de linha (`fila.seguro_para_comando`); a mensagem de erro do nó Registrar falha passa pelo mesmo filtro e troca `\` por `/` (no sh, uma barra invertida no fim escaparia a aspa). Roteiro com slug, palco ou mídia fora do projeto é recusado antes de produzir. No PC, o agendador passa cada argumento separado, sem shell, e recusa um roteiro fora de `perfis/`.
 - O servidor MCP (`python -m darkops mcp`) deixa qualquer IA consultar e preparar, mas não publicar, aprovar, responder comentário, excluir canal nem mexer em contas.
 - Sugestões da análise e propostas do ajuste do canal só mudam campos permitidos do perfil, e só com a sua aprovação.
 - Nuvem de reserva: a fila fica num repositório **privado** seu; o token do GitHub (`NUVEM_TOKEN`, criado por você com acesso só a esse repositório) fica no `.env`; os tokens do YouTube e do Instagram vão como Secrets criptografados (sealed box do GitHub) e só existem dentro do job do Actions.
 - Chaves coladas no Estúdio são testadas no próprio serviço antes de salvar; a recusada não entra no `.env`, e a mensagem passa por `seguranca.ocultar()`.
 
-## Automação (n8n)
+## Automação (agendador)
 
-- O lançador (`n8n/n8n.ps1`) prende o n8n ao PC (`N8N_LISTEN_ADDRESS=127.0.0.1`). Isso importa porque o nó Execute Command roda comandos no PC, e quem entrar no n8n poderia usá-lo ([GitHub Advisory GHSA-365g-vjw2-grx8](https://advisories.gitlab.com/npm/n8n/GHSA-365g-vjw2-grx8/)). Use uma senha forte na conta local do n8n e mantenha-o atualizado.
+- O agendador (`darkops/agendador.py`) não abre porta nenhuma: não há editor nem webhook escutando, ao contrário do n8n antigo, cujo nó Execute Command rodava comandos no PC para quem entrasse nele ([GitHub Advisory GHSA-365g-vjw2-grx8](https://advisories.gitlab.com/npm/n8n/GHSA-365g-vjw2-grx8/)).
+- Cada passo da postagem é um comando da própria CLI num processo à parte, com os argumentos em lista (sem cmd.exe nem sh no meio). Cada rodada tem uma trava do sistema, e a reserva do horário confere e grava dentro de outra (`nuvem.trava_do_slot`): duas passadas nunca postam no mesmo horário.
+- PC que ainda tem o n8n antigo: troque pelo agendador (Conexões ou `agendador --trocar-n8n`). Até lá, mantenha a senha forte na conta local do n8n; ele continua preso a `127.0.0.1`. A nuvem (GitHub Actions) ainda roda o n8n, só dentro do Actions e sem porta aberta para fora.
 
 ## WhatsApp (avisos e comandos)
 
 - Só a API oficial da Meta (WhatsApp Cloud API). O token, o ID do número, o número do dono e a chave secreta do app ficam no `.env`; na nuvem, os quatro necessários para avisar vão como Secrets do repositório de fila.
 - Só o número do dono (`WHATSAPP_PARA`) é ouvido; mensagem de outro número é ignorada.
-- Para os comandos chegarem, um túnel temporário da Cloudflare (`cloudflared`, baixado da página oficial e aceito só com a assinatura digital da Cloudflare) leva a internet a um porteiro local em `127.0.0.1:5680`, e a mais nada. O porteiro só aceita o caminho `/webhook/whatsapp`, confere a assinatura `X-Hub-Signature-256` de cada entrega com a chave secreta do app (sem ela: 403) e responde a verificação da Meta só com o `WHATSAPP_VERIFICAR`. O n8n e o Estúdio continuam presos a 127.0.0.1.
-- A entrega vira um arquivo em `dados/whatsapp/entrada/` e o n8n recebe só o nome dele (o comando filtra para letras, números, ponto e hífen); o texto da mensagem nunca vira parte de um comando no cmd.exe. O tema de "criar sobre <tema>" vai como argumento separado, sem shell.
+- Para os comandos chegarem, um túnel temporário da Cloudflare (`cloudflared`, baixado da página oficial e aceito só com a assinatura digital da Cloudflare) leva a internet a um porteiro local em `127.0.0.1:5680`, e a mais nada. O porteiro só aceita o caminho `/webhook/whatsapp`, confere a assinatura `X-Hub-Signature-256` de cada entrega com a chave secreta do app (sem ela: 403) e responde a verificação da Meta só com o `WHATSAPP_VERIFICAR`. O Estúdio continua preso a 127.0.0.1.
+- A entrega vira um arquivo em `dados/whatsapp/entrada/` e o `whatsapp-receber` recebe só o nome dele, como argumento separado (filtrado para letras, números, ponto e hífen); o texto da mensagem nunca vira parte de um comando. O tema de "criar sobre <tema>" vai como argumento separado, sem shell.
 - Aprovar pelo WhatsApp segue a regra do Estúdio: só vídeo com prévia pronta. Recusar move o roteiro para `recusados/` (nada é apagado). Ajustes do canal pela IA só valem depois do botão Aplicar.
 
 ## O que fica com você
 
-- Senha forte e verificação em duas etapas nas contas do Google, do YouTube, da Meta e do n8n.
+- Senha forte e verificação em duas etapas nas contas do Google, do YouTube e da Meta (e na conta local do n8n, enquanto ele existir no PC).
 - Renovar o token do Instagram a cada 60 dias (o Estúdio avisa) e revogar acessos que não usa mais.
 - Não instalar o projeto num PC compartilhado sem conta separada no Windows.
 

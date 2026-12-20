@@ -102,6 +102,7 @@
   {% else %}
   <h2 style="margin-top:14px">Voz do narrador</h2>
   <p class="dica">Toque no ▶ para ouvir e no cartão para escolher. Vale para os próximos vídeos.</p>
+  {% if aviso_voz %}<div class="aviso erro" data-aviso-voz>{{ aviso_voz }}</div>{% endif %}
   {{ vozes.seletor(catalogo_vozes, mercado, d.motor_voz, d.voz) }}
   {% endif %}
   <div class="grade">
@@ -126,7 +127,7 @@
   <p class="dica">Estilos desenhados no PC usam a <code>ilustracao</code> de cada cena e o <code>personagem</code> do roteiro
     (o mesmo em todas as cenas). Cada cena leva de 2 a 5 minutos. * Imagem realista feita por IA: marque
     “conteúdo alterado ou sintético” no YouTube Studio.</p>
-  <p class="dica">O n8n confere a cada 30 minutos e posta quando chega um destes horários, no fuso do público escolhido.</p>
+  <p class="dica">O agendador confere a cada 30 minutos e posta quando chega um destes horários, no fuso do público escolhido.</p>
   {{ canal.campos(d, status) }}
   <h2 style="margin-top:20px">Personalidade do canal</h2>
   <p class="dica">O Claude segue isso em todo roteiro (no /escrever-roteiro e nas levas). Deixe em branco o que não quiser fixar.</p>

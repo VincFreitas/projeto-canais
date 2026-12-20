@@ -5,7 +5,7 @@
   python -m darkops abrir                       abre o Estúdio (ou só o navegador, se já estiver aberto)
   python -m darkops atalhos [--area-de-trabalho] [--menu-iniciar] [--remover]
   python -m darkops atualizar [--verificar]      busca a versão nova no GitHub e atualiza a pasta
-  python -m darkops atualizar-dependencias [--aplicar]   pacotes Python, yt-dlp, n8n e Claude Code
+  python -m darkops atualizar-dependencias [--aplicar]   pacotes Python, yt-dlp, Node e Claude Code
 
 Configurações em dados/app.json (fora do Git). O Windows não deixa um programa se fixar sozinho na barra de
 tarefas: para ela, o atalho do Menu Iniciar é criado e o usuário fixa com o botão direito.
@@ -212,6 +212,9 @@ def estado_atalhos() -> dict:
 
 # ---------- abrir ----------
 
+# O n8n antigo (até 2026-11-18): o app não liga mais o n8n; o agendador próprio (agendador.py) posta no lugar dele.
+# Só restou o que a troca precisa: saber se ele está de pé, onde fica o atalho de início e como fechá-lo.
+
 def n8n_ligado() -> bool:
     import urllib.request
     try:
@@ -221,64 +224,24 @@ def n8n_ligado() -> bool:
         return False
 
 
-LIGANDO_N8N = config.RAIZ / "dados" / "n8n-ligando"
-
-
-def n8n_ligando() -> bool:
-    """O n8n foi mandado ligar há menos de 4 min (ele leva de 1 a 3 min para responder)."""
-    return LIGANDO_N8N.exists() and time.time() - LIGANDO_N8N.stat().st_mtime < 240
-
-
 def atalho_logon_n8n() -> Path:
-    """O atalho que n8n/iniciar-com-windows.ps1 põe na pasta Inicializar."""
+    """O atalho que o instalador antigo punha na pasta Inicializar do Windows para ligar o n8n."""
     return Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / \
         "n8n (Pulga do Saber).lnk"
 
 
-def ligar_n8n() -> str:
-    """Liga o n8n escondido (o mesmo lançador do logon: só em 127.0.0.1, sem abrir o editor).
-    Ele continua rodando depois que o Estúdio fecha, para postar às 12h e às 19h."""
-    from .instalacao import _n8n_cmd
-    if n8n_ligado():
-        return "ligado"
-    lancador = config.RAIZ / "n8n" / "n8n.ps1"
-    n8n = _n8n_cmd()
-    if not n8n or (os.name == "nt" and not lancador.exists()):
-        return "sem-n8n"
-    if n8n_ligando():
-        return "ligando"  # já foi mandado ligar: não abre um segundo n8n
-    LIGANDO_N8N.parent.mkdir(parents=True, exist_ok=True)
-    LIGANDO_N8N.write_text(str(time.time()), encoding="utf-8")
-    if os.name != "nt":  # macOS e Linux: o mesmo ambiente do n8n.ps1, numa sessão própria
-        from .n8n_lancador import ligar
-        ligar(n8n)
-        return "ligando"
-    atalho = atalho_logon_n8n()
-    if atalho.exists():
-        # o explorer.exe abre o atalho do logon como o próprio Windows faria: o n8n não fica preso à árvore de
-        # processos de quem pediu. Pedido pelo terminal de um agente (ex.: app Claude), ele morreria junto com o app.
-        subprocess.Popen(["explorer.exe", str(atalho)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-        return "ligando"
-    # console escondido, não "destacado": sem console nenhum (DETACHED_PROCESS) o PowerShell fecha sem rodar nada
-    sinais = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass",
-                      "-File", str(lancador), "-NoOpen"], cwd=lancador.parent, creationflags=sinais,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return "ligando"
-
-
-def reiniciar_n8n() -> str:
-    """Fecha e liga o n8n de novo (ele só passa a escutar um workflow importado pela linha de comando depois de
-    reiniciar). Não reinicia perto de um horário de postagem, para não cortar uma publicação no meio."""
-    if not parar_n8n():
-        return "perto-do-horario"
-    return ligar_n8n()
+def _pids_na_porta(porta: int = 5678) -> list[int]:
+    """macOS e Linux: quem escuta na porta (o n8n antigo escutava na 5678), pelo lsof."""
+    try:
+        r = subprocess.run(["lsof", "-ti", f"tcp:{porta}", "-sTCP:LISTEN"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [int(p) for p in r.stdout.split() if p.isdigit()]
 
 
 def parar_n8n(forcar: bool = False) -> bool:
-    """Fecha o n8n (troca de versão, do Node ou reinício). Recusa perto de um horário de postagem, salvo `forcar`
-    (desfazer uma atualização que deixou o n8n fora do ar). True quando ele ficou fechado."""
+    """Fecha o n8n antigo (troca pelo agendador). Recusa perto de um horário de postagem, salvo `forcar` (quem chama
+    já conferiu o horário). True quando ele ficou fechado."""
     from .mercados import perto_de_postar
     from .perfis import listar
     # cada canal posta no fuso do seu mercado, não no do Windows
@@ -293,8 +256,7 @@ def parar_n8n(forcar: bool = False) -> bool:
             subprocess.run(["taskkill", "/PID", pid, "/T", "/F"], capture_output=True)
     elif n8n_ligado():  # macOS e Linux: quem escuta na porta 5678
         import signal
-        from .n8n_lancador import pids_na_porta
-        for pid in pids_na_porta():
+        for pid in _pids_na_porta():
             try:
                 os.kill(pid, signal.SIGTERM)
             except OSError:
@@ -303,7 +265,6 @@ def parar_n8n(forcar: bool = False) -> bool:
         if not n8n_ligado():
             break
         time.sleep(0.5)
-    LIGANDO_N8N.unlink(missing_ok=True)
     return not n8n_ligado()
 
 
@@ -323,7 +284,6 @@ def abrir() -> None:
     if not os.environ.get("DARKOPS_REINICIO") and estudio_aberto(porta):
         # já aberto: vai direto ao painel, sem carregar o Flask nem repetir a abertura animada
         import webbrowser
-        ligar_n8n()
         webbrowser.open(f"http://127.0.0.1:{porta}/")
         return
     from .estudio import rodar

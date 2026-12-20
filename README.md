@@ -5,16 +5,16 @@
 [![Versão](https://img.shields.io/badge/vers%C3%A3o-0.74.0%20beta-ffc400?style=flat-square)](darkops/__init__.py)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Shield-blue?style=flat-square)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](#começar-em-3-passos)
-[![n8n](https://img.shields.io/badge/automa%C3%A7%C3%A3o-n8n-EA4B71?style=flat-square&logo=n8n&logoColor=white)](#postagem-automática-com-o-n8n)
+[![agendador](https://img.shields.io/badge/automa%C3%A7%C3%A3o-agendador%20pr%C3%B3prio-1d1b18?style=flat-square)](#postagem-automática)
 [![Claude Code](https://img.shields.io/badge/roteiros-Claude%20Code-D97757?style=flat-square)](https://claude.com/claude-code)
 [![Agentes](https://img.shields.io/badge/agentes-AGENTS.md-111111?style=flat-square)](AGENTS.md)
 [![Site](https://img.shields.io/badge/site-projeto--canais-222?style=flat-square)](https://vincfreitas.github.io/projeto-canais/)
 
 > **Projeto Canais v0.74.0 (beta)** · criado por Vinicius Freitas · uso comercial liberado, inclusive monetização ([LICENSE](LICENSE))
 
-Fábrica de canais de vídeo sem rosto que **roda no seu próprio PC**. Pesquisa o que já dá certo num assunto, escreve roteiros com fatos checados, narra, anima cada cena junto com a fala, confere o vídeo pronto e **posta no YouTube e no Instagram nos horários marcados, só o que você aprovou**. Tudo se controla pelo **Estúdio**, um painel local no navegador, e a postagem roda pelo **n8n** no PC ou pelo **GitHub Actions** com o PC desligado.
+Fábrica de canais de vídeo sem rosto que **roda no seu próprio PC**. Pesquisa o que já dá certo num assunto, escreve roteiros com fatos checados, narra, anima cada cena junto com a fala, confere o vídeo pronto e **posta no YouTube e no Instagram nos horários marcados, só o que você aprovou**. Tudo se controla pelo **Estúdio**, um painel local no navegador, e a postagem roda pelo **agendador próprio** no PC ou pelo **GitHub Actions** com o PC desligado.
 
-**Neste README:** [Feito com o app](#feito-com-o-projeto-canais) · [Como funciona](#como-funciona) · [O Estúdio](#o-estúdio) · [Postagem com o n8n](#postagem-automática-com-o-n8n) · [Começar](#começar-em-3-passos) · [Comandos](#comandos) · [Conectores e custo](#conectores-e-custo) · [Perguntas frequentes](#perguntas-frequentes) · [Mapa do repositório](#mapa-do-repositório) · [Regras](#regras-que-mantêm-um-canal-vivo) · [Segurança](#segurança) · [Licença](#licença-e-autoria)
+**Neste README:** [Feito com o app](#feito-com-o-projeto-canais) · [Como funciona](#como-funciona) · [O Estúdio](#o-estúdio) · [Postagem automática](#postagem-automática) · [Começar](#começar-em-3-passos) · [Comandos](#comandos) · [Conectores e custo](#conectores-e-custo) · [Perguntas frequentes](#perguntas-frequentes) · [Mapa do repositório](#mapa-do-repositório) · [Regras](#regras-que-mantêm-um-canal-vivo) · [Segurança](#segurança) · [Licença](#licença-e-autoria)
 
 ## Feito com o Projeto Canais
 
@@ -43,14 +43,14 @@ O canal nasceu em 20 de outubro de 2026, então tinha oito semanas nessa contage
 | **Pesquisa** | Mapa de demanda pelo autocomplete do YouTube e os vídeos que passaram muito da mediana do próprio canal (outliers). Estuda o mecanismo, nunca o texto | `demanda`, `outliers`, `transcrever`, skill `/pesquisar-nicho` |
 | **Roteiro** | O Claude Code escreve com gancho ([22 fórmulas](docs/ganchos.md)), ponto de vista, fonte em cada fato e as animações de cada cena. Uma checagem barra texto com cara de IA | `leva`, skill `/escrever-roteiro`, [formato do roteiro](docs/roteiro.md) |
 | **Voz** | Azure Speech, Edge, Kokoro no PC (grátis, sem chave), Piper, Gemini, Chirp 3 HD, ElevenLabs ou a sua própria voz. A voz do canal se escolhe ouvindo amostras | `darkops/narracao.py`, `darkops/vozes.py` |
-| **Animação** | Legenda que acende a palavra falada, título letra a letra, números que contam, etiquetas e cenas 3D em Three.js, tudo sincronizado pelo tempo de cada palavra ([princípios de movimento](docs/movimento.md)) | `darkops/hyperframes.py`, `darkops/palco_web.py` |
+| **Animação** | Legenda que acende a palavra falada, título letra a letra, números que contam, etiquetas e cenas 3D em Three.js, tudo sincronizado pelo tempo de cada palavra ([princípios de movimento](docs/movimento.md)) | `darkops/camada.py`, `darkops/renderizador.py`, `darkops/palco_web.py` |
 | **Conferência** | Tela preta, silêncio, volume, duração e resolução; depois a IA olha 12 quadros e aponta texto cortado ou cena que não combina com a fala | `conferir`, `revisar-visual` |
 | **Aprovação** | Sozinha: o vídeo que passa na conferência técnica, na revisão visual da IA e na do texto entra na postagem; o resto espera você assistir e aprovar (Ajustes do canal > Aprovação dos vídeos) | Estúdio > Início |
-| **Postagem** | 12h e 19h no fuso do público do canal, pelas APIs oficiais. Depois, comentários lidos com resposta rascunhada e o ciclo "o que funcionou" ajustando os próximos vídeos | n8n, `darkops/nuvem.py`, `aprender` |
+| **Postagem** | 12h e 19h no fuso do público do canal, pelas APIs oficiais. Depois, comentários lidos com resposta rascunhada e o ciclo "o que funcionou" ajustando os próximos vídeos | `darkops/agendador.py`, `darkops/nuvem.py`, `aprender` |
 
 ## O Estúdio
 
-Painel local (Flask, só em `127.0.0.1:8765`) com um canal por perfil. Enxuto por padrão; o resto fica em **Mostrar mais opções** ou no **Modo avançado**. Tema **claro, escuro ou automático** (segue o sistema), no rodapé da lateral.
+Painel local (Flask, só em `127.0.0.1:8765`) com um canal por perfil. Enxuto por padrão; o resto fica em **Mostrar mais opções** ou no **Modo avançado**. Visual de painel de trabalho: lateral com ícones, o caminho no topo e a **Visão geral** com os números de todos os canais. Tema **claro, escuro ou automático** (segue o sistema), no rodapé da lateral.
 
 <img src="docs/img/novo-canal.png" alt="Novo canal em 6 passos, no passo do nome, com a prévia do canal ao lado" width="100%">
 
@@ -77,25 +77,22 @@ Painel local (Flask, só em `127.0.0.1:8765`) com um canal por perfil. Enxuto po
 
 **Qualquer tela.** De 320 px a monitor grande, sem rolagem lateral; no celular a lateral vira o botão **Menu**. O acesso pelo celular continua bloqueado até a revisão de segurança de [docs/app-e-site.md](docs/app-e-site.md).
 
-**Aprende com o que funcionou.** A cada 14 vídeos no ar há 2 dias, o n8n ranqueia os vídeos (visualizações, retenção, engajamento e o tom dos comentários), separa o terço que funcionou e muda sozinho só o que veio dele, guardando o valor anterior para o **Desfazer**. Fora desse ciclo, toda sugestão espera a sua aprovação.
+**Aprende com o que funcionou.** A cada 14 vídeos no ar há 2 dias, o agendador ranqueia os vídeos (visualizações, retenção, engajamento e o tom dos comentários), separa o terço que funcionou e muda sozinho só o que veio dele, guardando o valor anterior para o **Desfazer**. Fora desse ciclo, toda sugestão espera a sua aprovação.
 
 <br clear="right">
 
-## Postagem automática com o n8n
+## Postagem automática
 
-<img src="docs/img/n8n.png" alt="Workflow do n8n: a cada 30 minutos lê os canais na hora, pega o próximo da fila, produz, publica no YouTube e no Instagram, registra e reabastece; às 20h aprende com o que funcionou; a cada 3 horas lê os comentários" width="100%">
+Quem posta no PC é o agendador do próprio app ([`darkops/agendador.py`](darkops/agendador.py), `python -m darkops agendador`), sem programa de terceiros: uma tarefa do sistema (Agendador de Tarefas no Windows, cron no Linux, launchd no macOS) roda a cada 5 minutos sem janela, e o Estúdio aberto confere a cada minuto. Cada passo é um comando da CLI, então tudo que o agendador faz também roda à mão. Até a versão 0.68 era o n8n; quem ainda o tem troca em Conexões, sem perder post.
 
-O workflow sai de [`n8n/workflow.modelo.json`](n8n/workflow.modelo.json) (`python -m darkops n8n-workflow --importar`). Cada nó chama um comando da CLI, então tudo que o n8n faz também roda à mão.
-
-- **A cada 30 minutos:** vê quais canais estão na hora de postar (no fuso do público de cada um), pega o próximo aprovado, publica e reabastece a fila quando ela fica curta.
-- **Todo dia às 20h:** o ciclo "o que funcionou".
+- **A cada 30 minutos:** vê quais canais estão na hora de postar (no fuso do público de cada um), pega o próximo aprovado, publica e reabastece a fila quando ela fica curta. Um canal por vez; a falha de um não para os outros. PC ligado depois do horário (até 6 horas) ainda posta o que perdeu.
+- **Todo dia às 20h:** o ciclo "o que funcionou". **Às 3h:** integridade, segurança e atualizações.
 - **A cada 3 horas:** lê os comentários novos e rascunha respostas.
-- **Com o PC desligado:** um repositório privado de fila no seu GitHub roda o mesmo fluxo no GitHub Actions às 12:20 e 19:20. Os dois lados conferem o estado compartilhado e nunca postam duas vezes.
-- O Estúdio liga o n8n escondido ao abrir, sem janela de prompt piscando.
+- **Com o PC desligado:** um repositório privado de fila no seu GitHub roda a mesma postagem no GitHub Actions às 12:20 e 19:20. Os dois lados conferem o estado compartilhado e nunca postam duas vezes.
 
 ## Começar em 3 passos
 
-1. Tenha um agente de IA, como o [Claude Code](https://claude.com/claude-code). Python, Node.js, n8n e o próprio Claude Code (que escreve os roteiros dentro do Estúdio) são instalados sozinhos, na pasta do projeto, com cada download conferido. Com você ficam só as **contas e chaves**.
+1. Tenha um agente de IA, como o [Claude Code](https://claude.com/claude-code). Python, Node.js, o agendador da postagem e o próprio Claude Code (que escreve os roteiros dentro do Estúdio) são instalados sozinhos, na pasta do projeto, com cada download conferido. Com você ficam só as **contas e chaves**.
 2. Clone e abra a pasta no seu agente:
    ```
    git clone https://github.com/VincFreitas/projeto-canais.git canais-dark
@@ -113,7 +110,7 @@ O agente pergunta primeiro **quais plataformas você quer testar** (YouTube e In
 **Sem agente.** No Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File instalar.ps1     # Python se faltar, pacotes, voz, atalhos, Node.js, n8n e Claude Code
+powershell -ExecutionPolicy Bypass -File instalar.ps1     # Python se faltar, pacotes, voz, atalhos, Node.js, Claude Code e o agendador
 .\dark.ps1 estudio                                       # abre o painel em http://127.0.0.1:8765
 .\dark.ps1 diagnostico                                   # o que falta configurar
 ```
@@ -121,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File instalar.ps1     # Python se faltar, pa
 No macOS e no Linux (precisa de Python 3.11 ou mais novo, curl e git):
 
 ```bash
-./instalar.sh          # pacotes, voz, Node.js, n8n, Claude Code e Chromium, tudo dentro da pasta
+./instalar.sh          # pacotes, voz, Node.js, Claude Code, Chromium e o agendador, tudo dentro da pasta
 ./dark.sh estudio      # abre o painel em http://127.0.0.1:8765
 ./dark.sh diagnostico  # o que falta configurar
 ```
@@ -134,7 +131,7 @@ O Estúdio abre em qualquer navegador (Chrome, Edge, Firefox, Safari), e os test
 
 ## Comandos
 
-<img src="docs/img/terminal.png" alt="Terminal com a ajuda da CLI do Projeto Canais e um trecho de darkops/hyperframes.py com as curvas de movimento" width="100%">
+<img src="docs/img/terminal.png" alt="Terminal com a ajuda da CLI do Projeto Canais e um trecho do código com as curvas de movimento" width="100%">
 
 Na raiz do projeto: `.\dark.ps1 <comando>` no Windows, `./dark.sh <comando>` no macOS e no Linux, ou `python -m darkops <comando>` com o Python do `.venv`. Qualquer comando aceita `--perfil <id>`.
 
@@ -152,8 +149,8 @@ Na raiz do projeto: `.\dark.ps1 <comando>` no Windows, `./dark.sh <comando>` no 
 | `descricao` / `carrossel` | Descrição e tags pela IA; carrossel do Instagram para aprovar |
 | `estatisticas` / `analisar` / `aprender` | Números pelas APIs oficiais, análise da IA e o ciclo "o que funcionou" |
 | `comentarios --todos` | Lê, classifica e rascunha respostas |
-| `n8n-workflow --importar` / `nuvem-status` | Postagem pelo PC e pela nuvem |
-| `atualizar` / `atualizar-dependencias` | Versão nova do GitHub; versões novas de tudo que é de terceiros (Python, n8n, Node, HyperFrames, Claude Code...), que a rotina diária já instala sozinha |
+| `agendador` / `nuvem-status` | Postagem pelo PC e pela nuvem |
+| `atualizar` / `atualizar-dependencias` | Versão nova do GitHub; versões novas de tudo que é de terceiros (Python, Node, GSAP, Claude Code...), que a rotina diária já instala sozinha |
 | `integridade` / `rotinas` / `ferramentas-buscar` | Integridade e segurança, rotinas automáticas e ferramentas novas que podem melhorar o app |
 | `cofre-proteger` | Cifra no disco os tokens dos canais, o app do Google e as chaves do `.env` |
 | `mcp` / `mcp-configurar` | Servidor MCP para qualquer IA comandar o app |
@@ -168,14 +165,14 @@ Skills do Claude Code (em `.claude/skills/`; outro agente lê o `SKILL.md` e seg
 |---|---|---|
 | Publicação e comentários | YouTube Data API (OAuth), Instagram Graph API · TikTok e Facebook em breve | Grátis |
 | Voz | Azure Speech, Edge, Kokoro e Piper no PC, Google Chirp 3 HD, Gemini TTS, ElevenLabs, Chatterbox com a sua voz | Grátis no Kokoro, no Piper e no F0 do Azure |
-| Imagens e vídeos | Pixabay, Pexels, acervo da NASA (com crédito), arquivos próprios e cenas desenhadas no PC (pixel art, 2D, 3D e HyperFrames) | Grátis |
-| Música e efeitos | Trilhas geradas pelo código, biblioteca com licença registrada, efeitos sonoros CC0 | Grátis |
+| Imagens e vídeos | Pixabay, Pexels, acervo da NASA (com crédito), arquivos próprios e cenas desenhadas no PC (pixel art, 2D, 3D e a camada animada do renderizador próprio) | Grátis |
+| Música e efeitos | Trilhas e efeitos sonoros gerados pelo código, biblioteca de músicas com licença registrada | Grátis |
 | Roteiros e pesquisa | Claude Code, yt-dlp, faster-whisper | Conforme o seu plano do Claude |
-| Automação | n8n local, GitHub Actions num repositório privado | Grátis |
+| Automação | Agendador próprio no PC, GitHub Actions num repositório privado | Grátis |
 
 ## Perguntas frequentes
 
-**Quanto custa um vídeo?** O app é grátis, e voz, imagens, música, n8n e postagem também podem sair de graça (tabela acima). O que tem custo é a IA que pesquisa e escreve, o Claude Code. Medido em 19 roteiros reais do projeto (novembro de 2026), no preço da API do Claude:
+**Quanto custa um vídeo?** O app é grátis, e voz, imagens, música e postagem também podem sair de graça (tabela acima). O que tem custo é a IA que pesquisa e escreve, o Claude Code. Medido em 19 roteiros reais do projeto (novembro de 2026), no preço da API do Claude:
 
 | O que a IA faz em cada vídeo | Modelo | Custo médio |
 |---|---|---|
@@ -202,10 +199,10 @@ Com um plano do Claude (Pro ou Max), não há cobrança por vídeo: cada vídeo 
 |---|---|
 | `darkops/` | O código: CLI (`__main__.py`), pesquisa, narração, render, publicação, nuvem, aprendizado e comentários |
 | `darkops/estudio/` | O Estúdio (Flask, templates e `static/estudio.css`) |
-| `n8n/` | Modelos dos workflows e o lançador escondido (`n8n.ps1`) |
+| `n8n/` | Workflow da nuvem (GitHub Actions) e o modelo que ele usa |
 | `.claude/skills/` | As skills do fluxo (pesquisar, escrever, produzir, revisar...) |
 | `docs/` | [Arquitetura](docs/arquitetura.md), [desenvolvimento](docs/desenvolvimento.md), [comandos](docs/cli.md), [instalação](docs/instalacao.md), [roteiro](docs/roteiro.md), [ganchos](docs/ganchos.md), [movimento](docs/movimento.md), [viralização](docs/viralizacao.md), [monetização](docs/monetizacao.md), [segurança](docs/seguranca.md), [app instalável](docs/app-instalavel.md) e [app e site](docs/app-e-site.md) |
-| `assets/` | Amostras de voz, músicas e efeitos com licença registrada |
+| `assets/` | Amostras de voz e músicas com licença registrada |
 | `cenas/comum3d.js` | Kit comum das cenas 3D (sala, materiais, câmera e etiquetas) |
 | `roteiros/exemplo-*.json` | Roteiros de exemplo (vertical e longo) |
 | `docs/capa/` | A animação da capa (HTML + GSAP) e o `render.py` que gera o `docs/img/capa.gif` |

@@ -58,7 +58,8 @@ GRUPOS = [
           ]),
     Grupo("voz", "Voz (narração)",
           "Transforma o texto do roteiro em fala, com o tempo de cada palavra para a legenda e as animações. "
-          "Ordem automática: Azure, depois Edge, e o Piper (offline) se os outros falharem.", [
+          "Ordem automática: Azure (com a chave grátis); sem ela ou com ele fora do ar, o Kokoro no seu PC "
+          "(instalar-voz-local).", [
               Conector("azure", "Azure Speech", "Voz neural oficial da Microsoft. É a principal.", "chave",
                        chaves=[("AZURE_SPEECH_KEY", "Chave", True), ("AZURE_SPEECH_REGION", "Região (ex.: brazilsouth)", False)],
                        link="https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices",
@@ -66,9 +67,10 @@ GRUPOS = [
                                "Em Chaves e Ponto de Extremidade, copie a CHAVE 1 e a região."],
                        custo="Grátis até 500 mil caracteres por mês (F0)"),
               Conector("edge", "Microsoft Edge (edge-tts)", "As mesmas vozes do Azure, sem chave. Serviço não "
-                       "oficial: às vezes recusa conexões.", "embutido", custo="Grátis, sem cadastro"),
-              Conector("piper", "Piper (offline)", "Voz que roda no próprio PC. Reserva: nunca deixa a "
-                       "automação sem narração.", "embutido", custo="Grátis, sem internet"),
+                       "oficial e sem contrato de uso comercial: só se você escolher de propósito.", "embutido",
+                       custo="Grátis, sem cadastro"),
+              Conector("piper", "Piper faber (offline)", "Voz que roda no próprio PC. Sem garantia para canal "
+                       "monetizado: só se você escolher de propósito.", "embutido", custo="Grátis, sem internet"),
               Conector("elevenlabs", "ElevenLabs", "Vozes mais naturais e expressivas (opcional).", "chave",
                        chaves=[("ELEVENLABS_API_KEY", "Chave", True), ("ELEVENLABS_VOZ", "ID da voz", False)],
                        link="https://elevenlabs.io/app/settings/api-keys",
@@ -151,11 +153,13 @@ GRUPOS = [
           ]),
     Grupo("automacao", "Automação",
           "Quem dispara a postagem nos horários, com o PC ligado.", [
-              Conector("n8n", "n8n", "Às 12h e às 19h, percorre os perfis ligados e posta o próximo vídeo aprovado.",
-                       "servico", link="http://localhost:5678",
-                       passos=["Instale com: npm install -g n8n",
-                               "Gere o workflow com: python -m darkops n8n-workflow --importar",
-                               "Ative o workflow no editor do n8n."],
+              Conector("agendador", "Agendador do Projeto Canais",
+                       "Às 12h e às 19h (no fuso do público de cada canal), posta o próximo vídeo aprovado de cada "
+                       "canal, um de cada vez, mesmo com o Estúdio fechado. Também lê os comentários a cada 3 horas, "
+                       "aprende com o que funcionou às 20h e roda as rotinas de madrugada.",
+                       "embutido",
+                       passos=["O Estúdio liga sozinho ao abrir (uma tarefa do sistema, sem janela).",
+                               "À mão: python -m darkops agendador --instalar"],
                        custo="Grátis (roda no seu PC)"),
           ]),
 ]
@@ -181,7 +185,7 @@ def _liberadas() -> int:
         return 0
 
 
-def estado(c: Conector, perfil, conexoes: dict, n8n_online: bool) -> tuple[str, str]:
+def estado(c: Conector, perfil, conexoes: dict, automacao: dict | None = None) -> tuple[str, str]:
     """(situação, texto curto) de um conector para este perfil."""
     env = _env()
     if c.tipo == "em_breve":
@@ -202,35 +206,35 @@ def estado(c: Conector, perfil, conexoes: dict, n8n_online: bool) -> tuple[str, 
         return (OPCIONAL, "opcional") if c.id in ("elevenlabs", "pexels") else (FALTA, "falta a chave")
     if c.id == "piper":
         modelos = list((config.RAIZ / "assets" / "vozes").glob("*.onnx"))
-        return (SEMPRE, "pronto") if modelos else (FALTA, "rode o instalador")
+        return (OPCIONAL, "instalada (sem garantia comercial)") if modelos else (OPCIONAL, "opcional")
+    if c.id == "edge":
+        return OPCIONAL, "opcional (sem contrato comercial)"
     if c.id == "biblioteca":
         n = _liberadas()
         return (OK, f"{n} faixa{'s' if n != 1 else ''} liberada{'s' if n != 1 else ''}") if n else (OPCIONAL, "vazia")
     if c.id == "claude":
         return (OK, "instalado") if shutil.which("claude") else (OPCIONAL, "não encontrado")
-    if c.id == "n8n":
-        if n8n_online:
-            return OK, "rodando"
-        from ..instalacao import _n8n_cmd
-        instalado = _n8n_cmd()
-        from ..app import n8n_ligando
-        if instalado and n8n_ligando():
-            return OPCIONAL, "ligando (leva até 3 min)"
-        return (FALTA, "instalado, mas desligado") if instalado else (FALTA, "não instalado")
+    if c.id == "agendador":  # automacao = agendador.situacao()
+        automacao = automacao or {}
+        if automacao.get("n8n"):
+            return OPCIONAL, "o n8n antigo ainda posta: troque pelo agendador"
+        if automacao.get("tarefa"):
+            return OK, "ligado, com o Estúdio aberto ou fechado"
+        return OPCIONAL, "só com o Estúdio aberto: ligue a tarefa do sistema"
     return SEMPRE, "sempre disponível"
 
 
-def resumo(perfil, conexoes: dict, n8n_online: bool) -> list[dict]:
+def resumo(perfil, conexoes: dict, automacao: dict | None = None) -> list[dict]:
     """Por grupo: quantos estão prontos e se falta algo essencial (para o card do Início)."""
     saida = []
     for g in GRUPOS:
-        estados = [estado(c, perfil, conexoes, n8n_online) for c in g.conectores if c.tipo != "em_breve"]
+        estados = [estado(c, perfil, conexoes, automacao) for c in g.conectores if c.tipo != "em_breve"]
         prontos = sum(1 for s, _ in estados if s in (OK, SEMPRE))
-        essencial = {"publicacao": ("youtube", "instagram"), "voz": ("azure", "edge", "piper"),
-                     "midia": ("pixabay", "pexels"), "automacao": ("n8n",)}.get(g.id)
+        essencial = {"publicacao": ("youtube", "instagram"), "voz": ("azure",),
+                     "midia": ("pixabay", "pexels"), "automacao": ("agendador",)}.get(g.id)
         if essencial:
-            situacoes = {c.id: estado(c, perfil, conexoes, n8n_online)[0] for c in g.conectores}
-            # o n8n "ligando" (opcional por alguns minutos) não é falta: ele foi mandado ligar e está subindo
+            situacoes = {c.id: estado(c, perfil, conexoes, automacao)[0] for c in g.conectores}
+            # o agendador só com o Estúdio aberto (ou o n8n antigo postando) não é falta: a postagem sai
             aceitos = (OK, SEMPRE, OPCIONAL) if g.id == "automacao" else (OK, SEMPRE)
             alguma = any(situacoes.get(x) in aceitos for x in essencial)
             todas = all(situacoes.get(x) in (OK, SEMPRE) for x in essencial)

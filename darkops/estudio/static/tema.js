@@ -22,7 +22,7 @@
     const tema = quer === "auto" ? (sistemaEscuro && sistemaEscuro.matches ? "escuro" : "claro") : quer;
     raiz.setAttribute("data-tema", tema);
     const cor = document.querySelector('meta[name="theme-color"]');
-    if (cor) cor.setAttribute("content", tema === "escuro" ? "#111113" : "#f5f5f7");
+    if (cor) cor.setAttribute("content", tema === "escuro" ? "#0f0f11" : "#f7f7f8");
     document.querySelectorAll("[data-escolher-tema]").forEach(b =>
       b.setAttribute("aria-pressed", String(b.getAttribute("data-escolher-tema") === quer)));
   }

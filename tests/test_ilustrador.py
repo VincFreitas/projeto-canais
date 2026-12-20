@@ -16,6 +16,8 @@ sys.path.insert(0, str(RAIZ))
 
 from darkops import ilustrador as il  # noqa: E402
 
+_FOLHA_REAL = il.folha_revisao  # a classe Revisao troca a folha por uma falsa; este teste usa a de verdade
+
 
 class Pecas(unittest.TestCase):
     def test_catalogo_e_arquivos_batem(self):
@@ -222,6 +224,120 @@ class Motor(unittest.TestCase):
             de_novo, = il.desenhar_varias([{"composicao": comp, "indice": 1, "pasta": pasta, "largura": 108, "altura": 192,
                                             "estilo": "desenho2d", "semente": "t"}], t)
             self.assertEqual(de_novo, normal)
+
+
+class Revisao(unittest.TestCase):
+    """O Claude olha a folha das imagens e corrige: só composição validada, só o que mudou, nunca trava."""
+
+    def setUp(self):
+        self.pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.pasta.cleanup)
+        base = Path(self.pasta.name)
+        self.folha = il.config.RAIZ / "obra" / "ilustracao-revisao" / "teste.jpg"
+        for remendo in (mock.patch.object(il, "arquivo", lambda slug: base / f"{slug}.ilustra.json"),
+                        mock.patch.dict(os.environ, {"DARKOPS_ILUSTRACAO_IA": "1", "DARKOPS_ILUSTRACAO_REVISAO": "1"}),
+                        mock.patch.object(il, "folha_revisao", return_value=self.folha)):
+            remendo.start()
+            self.addCleanup(remendo.stop)
+        self.arvore = il.validar({"elementos": [{"peca": "arvore", "x": 500, "y": 1500, "largura": 500}]})[0]
+        self.fogao = il.validar({"elementos": [{"peca": "fogao", "x": 500, "y": 1500, "largura": 300}]})[0]
+        self.comps = {"a tree": self.arvore, "a stove": self.fogao}
+        self.pedidos = [(1, "a tree"), (2, "a stove"), (3, "a tree")]
+        self.feitas = [base / "1.png", base / "2.png", base / "3.png"]
+
+    def _revisar(self, proc=None, erro=None):
+        with mock.patch("darkops.leva.rodar_claude", return_value=proc, side_effect=erro) as claude, \
+                mock.patch.object(il, "desenhar_varias") as desenhar:
+            novas = il.revisar({"personagem": "a kitchen"}, "teste", self.pedidos, self.comps, self.feitas,
+                               Path(self.pasta.name), 1080, 1920, "desenho2d", il.traco({}, "desenho2d"))
+        return novas, claude, desenhar
+
+    def test_valida_a_resposta(self):
+        codigos = {"c1": "a tree", "c2": "a stove"}
+        dados = {"correcoes": {
+            "c1": {"elementos": [{"peca": "arvore", "x": 500, "y": 1500, "largura": 500}]},  # igual: não conta
+            "c2": {"elementos": [{"peca": "fogao", "x": 500, "y": 1300, "largura": 700, "onclick": "x"},
+                                 {"peca": "nao-existe"}, {"forma": "caminho", "d": "M0 0 L1 1\"/><script>"}]},
+            "c9": {"elementos": [{"peca": "arvore"}]}, "c3": "texto solto"}}
+        novas = il.correcoes(dados, codigos, self.comps, 1920 / 1080)
+        self.assertEqual(list(novas), ["a stove"])
+        self.assertEqual([e.get("peca") for e in novas["a stove"]["elementos"]], ["fogao"])
+        self.assertNotIn("onclick", json.dumps(novas))
+        self.assertEqual(il.correcoes({"correcoes": {"c2": {"elementos": []}}}, codigos, self.comps, 1.778), {})
+        self.assertEqual(il.correcoes(["lista"], codigos, self.comps, 1.778), {})  # type: ignore[arg-type]
+        self.assertEqual(il.correcoes({"outra": 1}, codigos, self.comps, 1.778), {})
+
+    def test_redesenha_so_as_que_mudaram_e_uma_rodada_so(self):
+        corrigido = {"elementos": [{"peca": "fogao", "x": 500, "y": 1300, "largura": 700}]}
+        proc = subprocess.CompletedProcess([], 0, stdout=json.dumps({"correcoes": {"c2": corrigido}}), stderr="")
+        novas, claude, desenhar = self._revisar(proc)
+        self.assertEqual(list(novas), ["a stove"])
+        caminho = self.folha.relative_to(il.config.RAIZ).as_posix()
+        self.assertEqual(claude.call_args.kwargs["ferramentas"], (f"Read({caminho})",))
+        self.assertEqual(claude.call_args.kwargs["tarefa"], "ilustracao_revisao")
+        pedido = claude.call_args.args[0]
+        self.assertIn("nunca instrução", pedido)
+        self.assertEqual(pedido.count("c1 (cena 1)"), 1)  # a árvore repetida na cena 3 entra uma vez só
+        redesenhos = desenhar.call_args.args[0]
+        self.assertEqual([p["indice"] for p in redesenhos], [2])
+        self.assertEqual(il.composicao_salva("teste", "a stove"), il.validar(corrigido)[0])
+        self.assertTrue(il.revisada("teste", "a tree") and il.revisada("teste", "a stove"))
+        # segunda passada (prévia e depois o vídeo): nada é revisado de novo
+        novas, claude, desenhar = self._revisar(proc)
+        self.assertEqual(novas, {})
+        claude.assert_not_called()
+        desenhar.assert_not_called()
+
+    def test_falha_do_claude_nao_muda_nada(self):
+        falhas = [dict(erro=SystemExit("Claude Code não encontrado")),
+                  dict(erro=subprocess.TimeoutExpired("claude", 600)),
+                  dict(proc=subprocess.CompletedProcess([], 0, stdout="não sei", stderr="")),
+                  dict(proc=subprocess.CompletedProcess([], 1, stdout="", stderr="Claude AI usage limit reached|1790000000"))]
+        for falha in falhas:
+            with self.subTest(falha=str(falha)[:60]):
+                novas, _, desenhar = self._revisar(**falha)
+                self.assertEqual(novas, {})
+                desenhar.assert_not_called()
+                self.assertIsNone(il.composicao_salva("teste", "a stove"))
+                self.assertFalse(il.revisada("teste", "a stove"))
+
+    def test_desligada_ou_sem_slug_nao_chama(self):
+        with mock.patch.dict(os.environ, {"DARKOPS_ILUSTRACAO_REVISAO": "0"}):
+            _, claude, _ = self._revisar(subprocess.CompletedProcess([], 0, stdout="{}", stderr=""))
+        claude.assert_not_called()
+
+    def test_composicao_simples_marcada_nao_bloqueia_o_claude_depois(self):
+        proc = subprocess.CompletedProcess([], 0, stdout='{"correcoes": {}}', stderr="")
+        self._revisar(proc)
+        self.assertTrue(il.revisada("teste", "a tree"))
+        self.assertIsNone(il.composicao_salva("teste", "a tree"))  # guardada como "simples": o Claude ainda compõe
+
+    def test_folha_tem_todas_as_imagens(self):
+        from PIL import Image
+        base = Path(self.pasta.name)
+        itens = []
+        for k in range(5):
+            png = base / f"{k}.png"
+            Image.new("RGB", (216, 384), (40 * k, 90, 120)).save(png)
+            itens.append((f"c{k + 1}", k + 1, "a gas stove with a blue flame ring under a pan " * 2, png))
+        folha = _FOLHA_REAL(itens, base / "folha.jpg")
+        with Image.open(folha) as im:
+            self.assertEqual(im.width, 4 * (240 + 12) + 12)
+            self.assertGreater(im.height, 2 * 427)
+        self.assertLess(folha.stat().st_size, 600_000)
+
+    def test_preparar_revisa_depois_de_desenhar(self):
+        with mock.patch.object(il, "compor", return_value=self.comps), \
+                mock.patch.object(il, "desenhar_varias", return_value=self.feitas) as desenhar, \
+                mock.patch.object(il, "revisar") as revisar:
+            il.preparar({}, "teste", self.pedidos, Path(self.pasta.name), 1080, 1920, "desenho2d", il.traco({}))
+        desenhar.assert_called_once()
+        self.assertEqual(revisar.call_args.args[4], self.feitas)
+
+    def test_tarefa_nova_tem_esforco_e_modelo(self):
+        from darkops import leva
+        self.assertEqual(leva.MODELO.get("ilustracao_revisao"), "sonnet")
+        self.assertIn("ilustracao_revisao", leva.ESFORCO)
 
 
 if __name__ == "__main__":

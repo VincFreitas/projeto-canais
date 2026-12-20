@@ -19,7 +19,7 @@ Nunca:
 - mostrar valor de token, chave ou senha (a saída já esconde; não abra `.env`, `credenciais/` nem `dados/cofre.chave`);
 - desligar uma proteção do Estúdio;
 - instalar ferramenta nova (sugerida) sem o ok da pessoa;
-- atualizar o n8n ou reiniciar algo perto das 12h e das 19h do fuso do canal (horário de postagem).
+- trocar o n8n antigo pelo agendador ou reiniciar algo perto das 12h e das 19h do fuso do canal (horário de postagem).
 
 <!-- SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0 -->
 <!-- Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais -->

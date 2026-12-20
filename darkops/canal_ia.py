@@ -20,7 +20,8 @@ ROTULOS = {"nome": "Nome", "arroba": "@", "nicho": "Nicho", "descricao": "Descri
            "Tema dos cards", "legenda_tamanho": "Tamanho da legenda", "horarios": "Horários", "leva_quantidade":
            "Vídeos por leva", "persona_narrador": "Quem narra", "persona_tom": "Tom", "persona_publico": "Público",
            "persona_abertura": "Como os vídeos começam", "persona_linguagem": "Linguagem", "persona_titulos":
-           "Títulos e capa", "diretrizes": "Orientações para os roteiros"}
+           "Títulos e capa", "diretrizes": "Orientações para os roteiros",
+           "prancha_passos": "Movimento da prancha (degraus por segundo; 0 = liso)"}
 MUSICAS = {"animada": "animada", "ambiente": "suspense", "chiptune": "chiptune 8 bits"}
 TEXTOS = {"nome": 60, "arroba": 31, "nicho": 80, "descricao": 600}
 CAMPOS = ("nome, arroba (@...), nicho, descricao, formato (vertical ou longo), duracao_s (vertical: 15/30/45/60/90/180; "
@@ -29,7 +30,27 @@ CAMPOS = ("nome, arroba (@...), nicho, descricao, formato (vertical ou longo), d
           "(2/3/4/6/8), velocidade (ex.: +10%), edicao (simples/leve/pro), tema_cards (padrao/arquivo_frio/jornal_antigo/"
           "moderno_limpo), legenda_tamanho (pequena/media/grande), horarios (lista HH:MM), leva_quantidade (1 a 14), "
           "persona_narrador, persona_tom, persona_publico, persona_abertura, persona_linguagem, persona_titulos, "
-          "diretrizes (lista de orientações para os roteiros)")
+          "diretrizes (a lista inteira de orientações para os roteiros, até 20, cada uma com até 300 caracteres; "
+          "repita sem reescrever as atuais que continuam), prancha_passos (só canal com a Prancha: 0 = movimento liso, "
+          "12 = peças em degraus de colagem animada à mão, com câmera e legenda lisas)")
+DIRETRIZES_MAX = 20   # o mesmo teto da análise e do aprendizado, que também acrescentam diretrizes ao perfil
+DIRETRIZ_CHARS = 300  # só para a diretriz nova: a já aprovada passa inteira
+
+
+def _diretrizes(perfil, valor) -> list[str] | None:
+    """A lista proposta pela IA. A diretriz já aprovada passa inteira; a nova longa demais é cortada no fim da última
+    palavra que cabe. Antes, toda diretriz era cortada em 200 caracteres e a lista em 8: um pedido que só
+    acrescentava uma diretriz devolvia as aprovadas cortadas no meio (a análise grava sem esse limite, 2026-11-18)."""
+    atuais = {" ".join(str(x).split()) for x in perfil.dados.get("diretrizes") or []}
+    lista = []
+    for item in valor if isinstance(valor, list) else [valor]:
+        texto = " ".join(str(item).split())
+        if not texto or texto in lista:
+            continue
+        if texto not in atuais and len(texto) > DIRETRIZ_CHARS:
+            texto = texto[:DIRETRIZ_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+        lista.append(texto)
+    return lista[:DIRETRIZES_MAX] or None
 
 
 def _validar(perfil, campo: str, valor, formato: str):
@@ -53,8 +74,10 @@ def _validar(perfil, campo: str, valor, formato: str):
     if campo == "legenda":
         return valor if isinstance(valor, bool) else None
     if campo == "diretrizes":
-        lista = [" ".join(str(v).split())[:200] for v in (valor if isinstance(valor, list) else [valor]) if str(v).strip()]
-        return lista[:8] or None
+        return _diretrizes(perfil, valor)
+    if campo == "prancha_passos":  # docs/movimento.md, duas velocidades: 0 ou de 6 a 24
+        from .prancha import _passos
+        return _passos(valor) if str(valor).strip() not in ("", "None") else None
     if campo == "duracao_s":
         from .perfis import DURACOES
         try:
@@ -72,7 +95,8 @@ def _pedir_ia(perfil, pedido_usuario: str) -> dict | None:
     atual = {k: d.get(k) for k in ("nome", "arroba", "nicho", "descricao", "formato", "duracao_s", "voz", "musica",
                                    "legenda", "ritmo_corte_s", "velocidade", "edicao", "tema_cards", "horarios",
                                    "leva_quantidade", "persona_narrador", "persona_tom", "persona_publico",
-                                   "persona_abertura", "persona_linguagem", "persona_titulos", "diretrizes")}
+                                   "persona_abertura", "persona_linguagem", "persona_titulos", "diretrizes",
+                                   "motor_cena", "prancha_passos")}
     pedido = (
         "Você configura um canal de vídeos curtos sem rosto (YouTube Shorts e Instagram Reels). O dono do canal "
         "descreveu, em texto livre, como quer o canal. Traduza o pedido em mudanças da configuração. Mude só o que o "

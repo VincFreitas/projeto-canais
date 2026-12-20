@@ -19,7 +19,7 @@ Para quem vai mexer no código do Projeto Canais. A visão das peças está em [
    ```
    No preview do Claude Code, a configuração está em `.claude/launch.json` (a porta vem de `PORT`). Nunca rode o Estúdio fora de `127.0.0.1`.
 
-O n8n nunca é ligado pelo terminal de um agente: use `app.ligar_n8n()` (o Estúdio faz isso ao abrir). Não reinicie o n8n nem o Estúdio perto das 12h e das 19h do fuso do canal.
+A postagem é do agendador próprio (`darkops/agendador.py`). Teste só em simulação (`DARKOPS_SIMULAR=1 python -m darkops agendador --rodada postagem`) e nunca troque o n8n antigo nem reinicie o Estúdio perto das 12h e das 19h do fuso do canal.
 
 ## Testes
 
@@ -30,7 +30,7 @@ O n8n nunca é ligado pelo terminal de um agente: use `app.ligar_n8n()` (o Estú
 | Integridade e segurança do app instalado | `python -m darkops integridade` | PC |
 | Falhas conhecidas nas dependências Python | `pip-audit -r requirements.txt` | CI (e à mão num ambiente separado) |
 
-- Arquivos: `test_basico.py` (CLI, cofre, Estúdio protegido, modo escuro, skills), `test_seguranca.py` (cabeçalhos, volta e links seguros, `ocultar`, links colados, Claude sem segredos), `test_postagem.py` (fila, série, horários do PC e da nuvem, cofre do `.env`), `test_alcance.py` (workflow do n8n e regras de alcance), `test_aprovacao.py`, `test_cortes.py`, `test_rotinas.py` e `test_docs.py` (todo comando da CLI documentado em [cli.md](cli.md)).
+- Arquivos: `test_basico.py` (CLI, cofre, Estúdio protegido, modo escuro, skills), `test_seguranca.py` (cabeçalhos, volta e links seguros, `ocultar`, links colados, Claude sem segredos), `test_postagem.py` (fila, série, horários do PC e da nuvem, cofre do `.env`), `test_alcance.py` (todo canal posta, n8n da nuvem e regras de alcance), `test_agendador.py` (horários, travas, postagem por canal, n8n antigo, tarefa do sistema), `test_aprovacao.py`, `test_cortes.py`, `test_rotinas.py` e `test_docs.py` (todo comando da CLI documentado em [cli.md](cli.md)).
 - Teste que precisa de canal usa uma pasta temporária: `mock.patch.object(perfis, "PERFIS", tmp)` e `perfis.Perfil("teste")` (veja `test_postagem.py`). Nunca escreva em `perfis/` de verdade nem no `.env`.
 - Segredo de mentira no teste vai montado em pedaços (`"ghp_" + "ABC..."`): inteiro, a rotina de integridade acusa chave vazada no código.
 - Teste da nuvem sempre em simulação (`DARKOPS_SIMULAR=1`); nada de publicar de verdade num teste.
@@ -46,11 +46,11 @@ O n8n nunca é ligado pelo terminal de um agente: use `app.ligar_n8n()` (o Estú
 | O pedido do roteiro | `darkops/leva.py` (`_escrever_roteiro`, `_formato_e_tamanho`) e a skill `.claude/skills/escrever-roteiro/SKILL.md` |
 | Esforço ou modelo de uma tarefa da IA | `leva.ESFORCO` e `leva.MODELO` |
 | As checagens do texto | `darkops/auditoria.py` |
-| A montagem do vídeo | `darkops/producao.py` (fluxo), `render.py` (ffmpeg), `hyperframes.py` (camada animada), `prancha.py` (Prancha de Campo) |
-| As regras de movimento | [movimento.md](movimento.md), `TEMPO` e `CURVA` em `hyperframes.py`; rode `hyperframes lint` |
+| A montagem do vídeo | `darkops/producao.py` (fluxo), `render.py` (ffmpeg), `camada.py` (camada animada), `renderizador.py` (HTML + GSAP em MP4), `prancha.py` (Prancha de Campo) |
+| As regras de movimento | [movimento.md](movimento.md), `TEMPO` e `CURVA` em `camada.py`; confira com `renderizador.conferir` |
 | A voz | `darkops/narracao.py` (motores), `vozes.py` (catálogo; rode `vozes-amostras` ao mudar) |
-| A postagem automática | `n8n/workflow.modelo.json` (todo nó por canal com `"executeOnce": false`), `fila.py`, `publicar.py`, `instagram.py` |
-| A nuvem | `darkops/nuvem.py` e `n8n/nuvem.actions.yml` |
+| A postagem automática | `agendador.py` (rodadas e travas), `sistema.py` (tarefa do sistema), `fila.py`, `publicar.py`, `instagram.py` |
+| A nuvem | `darkops/nuvem.py`, `n8n/nuvem.actions.yml` e `n8n/workflow.modelo.json` (todo nó por canal com `"executeOnce": false`) |
 | Algo que muda entre sistemas | `darkops/sistema.py` (nunca `.exe`, `Scripts\python.exe`, `;` no PATH ou `CREATE_NO_WINDOW` direto) |
 | Um segredo novo | nome com KEY, TOKEN, SECRET, SENHA, PASSWORD ou VERIFICAR no `.env` (o cofre cifra sozinho); leia com `cofre.ler` |
 | A integridade ou as atualizações | `darkops/integridade.py`, `terceiros.py`, `rotinas.py` |
@@ -74,7 +74,7 @@ O n8n nunca é ligado pelo terminal de um agente: use `app.ligar_n8n()` (o Estú
 
 1. `python -m unittest discover -s tests` sem falha.
 2. Mexeu em tela: `python tests/navegadores.py` e a conferência em 320, 375, 768 e 1920 px.
-3. Mexeu em animação: `hyperframes lint` sem erro nem aviso.
+3. Mexeu em animação: `python -c "from darkops import renderizador as r; print(r.conferir('<pasta>/index.html', 1080, 1920))"` tem de voltar `[]`, e `tests/test_renderizador.py` passa.
 4. `python -m darkops integridade` sem problema novo.
 5. Versão, `AGENTS.md` (se mudou uma regra) e docs atualizados.
 

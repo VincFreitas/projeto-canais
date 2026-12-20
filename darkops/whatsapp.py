@@ -12,9 +12,9 @@ guardado e é entregue na próxima vez que o dono escrever.
 
 Comandos (só com o PC ligado): a Meta manda cada mensagem para um túnel da Cloudflare (endereço público
 temporário) que chega a um porteiro local (127.0.0.1:5680). O porteiro confere a assinatura da Meta
-(X-Hub-Signature-256 com o segredo do app), guarda a mensagem em dados/whatsapp/entrada/ e avisa o n8n, que roda
-`python -m darkops whatsapp-receber`. O túnel só leva a esse porteiro: o n8n e o Estúdio continuam fechados em
-127.0.0.1. Se o n8n estiver desligado, o porteiro processa direto para o comando não se perder.
+(X-Hub-Signature-256 com o segredo do app), guarda a mensagem em dados/whatsapp/entrada/ e roda
+`python -m darkops whatsapp-receber` num processo à parte (até 2026-11-18 passava pelo n8n). O túnel só leva a esse
+porteiro: o Estúdio continua fechado em 127.0.0.1. O resumo das 21h sai pelo agendador (agendador.py).
 
 Variáveis no .env (nunca no código nem no chat):
   WHATSAPP_TOKEN        token permanente (usuário do sistema) com whatsapp_business_messaging
@@ -58,7 +58,6 @@ ESTADO = PASTA / "estado.json"
 ENTRADA = PASTA / "entrada"
 PORTA_PORTEIRO = 5680
 CAMINHO_WEBHOOK = "/webhook/whatsapp"            # o que a Meta chama (no túnel)
-N8N_WEBHOOK = "http://127.0.0.1:5678/webhook/whatsapp-canais"
 ID_WORKFLOW = "whatsappcanais1"
 JANELA_S = 24 * 3600 - 15 * 60                  # janela de atendimento da Meta, com folga
 MODELO_PADRAO = "aviso_projeto_canais"          # modelo de utilidade criado pelo app para avisar fora da janela
@@ -671,15 +670,7 @@ class _Porteiro(BaseHTTPRequestHandler):
 
 
 def _entregar(nome: str) -> None:
-    """Avisa o n8n (que roda o whatsapp-receber); com o n8n fora do ar, processa aqui mesmo."""
-    try:
-        req = urllib.request.Request(N8N_WEBHOOK, data=json.dumps({"arquivo": nome}).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=10) as r:
-            if r.status < 300:
-                return
-    except OSError:
-        pass
+    """Roda o whatsapp-receber num processo à parte (o porteiro já respondeu à Meta)."""
     subprocess.run([sys.executable, "-m", "darkops", "whatsapp-receber", "--arquivo", nome], cwd=config.RAIZ,
                    capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 

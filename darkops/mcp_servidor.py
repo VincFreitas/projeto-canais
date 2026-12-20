@@ -268,15 +268,24 @@ def _servidor() -> dict:
 
 def configurar(usuario: bool = False) -> list[str]:
     """Grava a configuração do servidor para cada agente. Na pasta do projeto (fora do Git, porque tem o caminho
-    deste PC): Claude Code, Cursor, VS Code/Copilot, Gemini CLI e Codex. Com `usuario`, também no ~/.codex. Para
-    Claude Desktop, Windsurf e outros, `trecho()` dá o bloco para colar."""
+    deste PC): Claude Code, Cursor, VS Code/Copilot, Gemini CLI e Codex. Com `usuario`, também no ~/.codex e no
+    Muse Code da Meta (~/.config/muse/settings.json). Para Claude Desktop, Windsurf e outros, `trecho()` dá o bloco
+    para colar."""
     s = _servidor()
     feitos = []
 
-    def mesclar(arquivo, chave: str, valor: dict) -> None:
+    def mesclar(arquivo, chave: str, valor: dict, preservar: bool = False) -> None:
         try:
             atual = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.exists() else {}
         except ValueError:
+            if preservar:  # arquivo do usuário com outras configurações: nunca sobrescrever
+                print(f"aviso: {arquivo} não é JSON válido; não mexi nele", file=sys.stderr)
+                return
+            atual = {}
+        if not isinstance(atual, dict) or not isinstance(atual.get(chave, {}), dict):
+            if preservar:
+                print(f"aviso: {arquivo} tem um formato inesperado; não mexi nele", file=sys.stderr)
+                return
             atual = {}
         atual.setdefault(chave, {})["projeto-canais"] = valor
         arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -300,6 +309,11 @@ def configurar(usuario: bool = False) -> list[str]:
             codex.parent.mkdir(parents=True, exist_ok=True)
             codex.write_text(texto + bloco, encoding="utf-8")
             feitos.append(str(codex))
+    # Muse Code (agente de terminal da Meta): o MCP só fica na configuração do usuário, e ele já lê o AGENTS.md do
+    # projeto. "optional": se o servidor não abrir, o Muse avisa e segue sem ele, em vez de abortar a sessão.
+    if usuario:
+        mesclar(Path.home() / ".config" / "muse" / "settings.json", "mcp_servers",
+                {"transport": "stdio", **s, "enabled": True, "mode": "optional"}, preservar=True)
     return feitos
 
 

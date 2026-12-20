@@ -25,6 +25,7 @@ _TIPOS = {
     "publicar-youtube": (1, 4, "O vídeo foi enviado."),
     "publicar-instagram": (1, 4, "O vídeo foi enviado."),
     "descricao": (0.5, 2, "Descrição e tags prontas."),
+    "narracao-gravada": (1, 4, "A sua narração foi cortada por cena: gere a prévia para ver o vídeo com a sua voz."),
     "ajustar-canal": (1, 4, "A proposta de ajuste está pronta: confira e aprove nos Ajustes do canal."),
     "referencia": (2, 8, "A análise das referências terminou."),
     "aprender": (2, 6, "A análise do que funcionou terminou: veja em Resultados."),

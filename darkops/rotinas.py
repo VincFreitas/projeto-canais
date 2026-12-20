@@ -9,7 +9,7 @@
 - vitrine: os números reais do canal de teste do autor no README e no site, no GitHub, ao ligar o PC e todo dia
   (vitrine.py), e os pull requests do Dependabot com testes verdes juntados na main (repositorio.py); só no PC do autor.
 
-Quem dispara: o laço do Estúdio (_vigiar_rotinas, a cada 10 min) e o n8n (`rotinas --vencidas`, de madrugada). Uma
+Quem dispara: o laço do Estúdio (_vigiar_rotinas, a cada 10 min) e o agendador (`rotinas --vencidas`, às 3h, com o Estúdio fechado). Uma
 trava impede duas execuções da mesma rotina ao mesmo tempo, e nada roda perto de um horário de postagem. O resultado
 de cada uma fica em dados/rotinas/<nome>.json e aparece em Saúde do app."""
 from __future__ import annotations

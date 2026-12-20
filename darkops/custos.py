@@ -36,9 +36,10 @@ REFERENCIA = {
 }
 
 
-def registrar(proc: subprocess.CompletedProcess, tarefa: str) -> subprocess.CompletedProcess:
+def registrar(proc: subprocess.CompletedProcess, tarefa: str, provedor: str = "claude") -> subprocess.CompletedProcess:
     """Lê a resposta JSON do Claude Code, anota o custo e põe em stdout só o texto (o que os chamadores esperam).
-    Se a resposta não for JSON (versão antiga do Claude Code), devolve o processo como veio."""
+    Se a resposta não for JSON (versão antiga do Claude Code), devolve o processo como veio. `provedor` "muse" é a
+    reserva do Claude (muse.py): o custo sai no preço da Meta."""
     try:
         dados = json.loads(proc.stdout)
     except (ValueError, TypeError):
@@ -46,8 +47,13 @@ def registrar(proc: subprocess.CompletedProcess, tarefa: str) -> subprocess.Comp
     if not isinstance(dados, dict) or "result" not in dados:
         return proc
     uso = dados.get("usage") or {}
-    linha = {"data": time.strftime("%Y-%m-%d %H:%M"), "tarefa": tarefa or "outra",
-             "perfil": os.environ.get("DARKOPS_PERFIL", ""), "custo_usd": round(float(dados.get("total_cost_usd") or 0), 4),
+    if provedor == "muse":
+        from .muse import custo
+        valor = custo(dados)
+    else:
+        valor = float(dados.get("total_cost_usd") or 0)
+    linha = {"data": time.strftime("%Y-%m-%d %H:%M"), "tarefa": tarefa or "outra", "provedor": provedor,
+             "perfil": os.environ.get("DARKOPS_PERFIL", ""), "custo_usd": round(valor, 4),
              "tokens": sum(int(uso.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                                             "cache_read_input_tokens", "output_tokens")),
              "segundos": round((dados.get("duration_ms") or 0) / 1000), "erro": bool(dados.get("is_error"))}
@@ -72,7 +78,8 @@ def _medias() -> dict[str, dict]:
             item = json.loads(texto)
         except ValueError:
             continue
-        if not item.get("erro") and item.get("custo_usd"):
+        # a reserva do Muse tem outro preço: a média por vídeo fala só do Claude
+        if not item.get("erro") and item.get("custo_usd") and item.get("provedor", "claude") == "claude":
             por.setdefault(item.get("tarefa", "outra"), []).append(item)
     return {t: {"custo": statistics.mean(i["custo_usd"] for i in v), "minutos": statistics.mean(i["segundos"] for i in v) / 60,
                 "n": len(v)} for t, v in por.items()}

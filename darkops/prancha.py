@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Projeto Canais · Vinicius Freitas · github.com/VincFreitas/projeto-canais
 """Prancha de Campo: o vídeo inteiro vira uma prancha técnica que se desenha sozinha (traço verde-água sobre grafite),
-montada a partir de cenas/<slug>.prancha.json e renderizada numa composição só do HyperFrames.
+montada a partir de cenas/<slug>.prancha.json e renderizada numa composição só pelo renderizador próprio.
 
 O roteiro de cena (escrito pela leva, skill desenhar-prancha) só lista componentes e a palavra da fala em que cada coisa
 acontece. Aqui: narração por cena (a mesma de sempre), montagem do projeto (web/prancha + peças + dados), conferência
@@ -22,7 +22,6 @@ from . import config
 
 WEB = config.RAIZ / "web" / "prancha"
 PECAS = WEB / "pecas"
-GSAP = config.RAIZ / "dados" / "apps" / "hyperframes-teste" / "node_modules" / "gsap" / "dist"
 MAPA = config.RAIZ / "dados" / "cache" / "mapa" / "ne_50m_admin_0_countries.geojson"
 VERSAO = 1
 
@@ -119,6 +118,15 @@ def capa(roteiro: dict, pr: dict) -> str:
     return re.sub(r"\s+", " ", re.sub(r"#\w+", "", texto)).strip()[:70]
 
 
+def _passos(valor) -> int:
+    """Degraus por segundo do movimento dos elementos: 0 (liso) ou de 6 a 24; o padrão da colagem é 12."""
+    try:
+        n = int(valor or 0)
+    except (TypeError, ValueError):
+        return 0
+    return min(max(n, 6), 24) if n > 0 else 0
+
+
 def dados(roteiro: dict, pr: dict, falas: list[tuple[list[dict], float]]) -> tuple[dict, float]:
     """Junta o roteiro, a cena da prancha e a narração (palavras e duração de cada cena) no JSON do runtime."""
     if len(pr["cenas"]) != len(roteiro["cenas"]):
@@ -133,12 +141,15 @@ def dados(roteiro: dict, pr: dict, falas: list[tuple[list[dict], float]]) -> tup
     return {"titulo": pr.get("titulo") or roteiro.get("titulo", ""), "subtitulo": pr.get("subtitulo", ""),
             "capa": capa(roteiro, pr),
             "semente": pr.get("semente") or roteiro.get("slug", ""), "ressalva": pr.get("ressalva"),
+            # duas velocidades (docs/movimento.md): os elementos em degraus de 1/passos s; 0 = liso
+            "passos": _passos(pr.get("passos", roteiro.get("prancha_passos"))),
             "capitulos": pr.get("capitulos", []), "pecas": pecas(pr.get("pecas")), "regioes": REGIOES,
             "cenas": cenas}, ini
 
 
 def montar(pasta: Path, d: dict, total: float, largura: int = 1080, altura: int = 1920) -> Path:
-    """Projeto do HyperFrames: index.html + runtime + GSAP local + dados."""
+    """Composição: index.html + runtime + GSAP local + dados."""
+    from .camada import GSAP
     if pasta.exists():
         shutil.rmtree(pasta)
     pasta.mkdir(parents=True)
@@ -147,7 +158,6 @@ def montar(pasta: Path, d: dict, total: float, largura: int = 1080, altura: int 
     for f in ("prancha.css", "prancha.js"):
         shutil.copy(WEB / f, pasta / f)
     (pasta / "dados.js").write_text("window.__PRANCHA = " + json.dumps(d, ensure_ascii=False) + ";\n", encoding="utf-8")
-    (pasta / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}), encoding="utf-8")
     (pasta / "index.html").write_text(f"""<!doctype html>
 <html lang="pt-BR" data-resolution="portrait">
 <head>
@@ -167,10 +177,47 @@ def montar(pasta: Path, d: dict, total: float, largura: int = 1080, altura: int 
     return pasta
 
 
+# mais de 3 s sem nada novo no desenho lê como quadro parado (medido quadro a quadro na skill vox-explainer do
+# HyperFrames, Apache-2.0, 2026-11-23). A medida é na timeline: a câmera que só respira não aparece na comparação
+# de pixels e também não conta como novidade
+PARADO_MAX_S = 3.0
+
+# início (s) de cada tween que mexe no desenho: alvo dentro de uma .cena ou um objeto (contador, ponteiro...).
+# A legenda, o cabeçalho e a barra de capítulos ficam fora das cenas e não contam
+_INICIOS_JS = """() => {
+  const tl = window.__prancha.tl, saida = [];
+  const conta = a => !(a instanceof Element) || !!a.closest(".cena");
+  for (const tw of tl.getChildren(true, true, false)) {
+    if (!tw.targets().some(conta)) continue;
+    let s = tw.startTime(), p = tw.parent;
+    while (p && p !== tl) { s = p.startTime() + s / (p.timeScale() || 1); p = p.parent; }
+    saida.push(+s.toFixed(3));
+  }
+  return saida;
+}"""
+
+
+def parados(d: dict, inicios: list[float], limite: float = PARADO_MAX_S) -> list[str]:
+    """Trechos de cena com mais de `limite` segundos sem um item ou movimento novo no desenho.
+
+    Conta do começo da cena ao primeiro evento, entre eventos e do último ao fim da cena; o respiro da câmera e um
+    giro contínuo contam só no começo."""
+    saida = []
+    for k, c in enumerate(d["cenas"]):
+        ini, fim = float(c["ini"]), float(c["ini"]) + float(c["dur"])
+        marcos = sorted({ini, fim} | {t for t in inicios if ini <= t < fim})
+        for a, b in zip(marcos, marcos[1:]):
+            if b - a > limite + .1:  # folga para o arredondamento da fala (3,03 s não é parado)
+                saida.append(f"cena {k}: {b - a:.1f} s sem nada novo no desenho (de {a:.1f} a {b:.1f} s); ponha um item, "
+                             "um Mover ou um Destacar com \"em\" numa palavra desse trecho")
+    return saida
+
+
 def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
     """Abre a prancha num Chromium e pula para 3 instantes de cada cena: avisos do runtime (palavra que não existe,
-    componente que não existe), assunto cortado ou pequeno, legenda em cima do assunto, efeitos sonoros e, se pedir,
-    a folha de contato com a fala e a intenção visual de cada cena."""
+    componente que não existe), assunto cortado ou pequeno, legenda em cima do assunto, trecho de mais de 3 s sem
+    nada novo no desenho (parados), efeitos sonoros e, se pedir, a folha de contato com a fala e a intenção visual
+    de cada cena."""
     from playwright.sync_api import sync_playwright
 
     from .apps import env_playwright
@@ -190,6 +237,7 @@ def conferir(pasta: Path, d: dict, folha: Path | None = None) -> dict:
         pg.evaluate("document.fonts.ready")
         avisos = pg.evaluate("window.__prancha.avisos")
         eventos = pg.evaluate("window.__prancha.eventos")
+        problemas += parados(d, pg.evaluate(_INICIOS_JS))
         quadros = []
         for k, t in tempos:
             m = pg.evaluate("t => window.__prancha.medir(t)", t)
@@ -235,23 +283,12 @@ def _folha(quadros: list[bytes], tempos, d: dict, destino: Path) -> None:
     F.save(destino, quality=85)
 
 
-def renderizar(pasta: Path, mudo: Path) -> None:
-    from . import hyperframes as hf
-    chromes = max(1, min(3, hf.nucleos() // 4))
-    if not hf.disponivel():
-        raise RuntimeError("HyperFrames não instalado (dados/apps/hyperframes-teste): rode instalar-apps")
-    def rodar(binarios: Path):
-        env = hf.env_render(binarios)
-        return subprocess.run([hf.node(), str(hf.PASTA / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs"),
-                               "render", str(pasta), "-o", str(mudo), "--quality", "looks", "--workers", str(chromes)],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=3600,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    proc = rodar(hf.PASTA / "bin")
-    if proc.returncode != 0 or not mudo.exists():  # PC sem codificador na placa: repete com o libx264 do projeto
-        proc = rodar(hf._x264())
-    if proc.returncode != 0 or not mudo.exists():
-        from .seguranca import ocultar
-        raise RuntimeError(f"HyperFrames falhou na prancha: {ocultar((proc.stderr or proc.stdout)[-400:])}")
+def renderizar(pasta: Path, mudo: Path, total: float | None = None) -> None:
+    """A composição vira vídeo pelo renderizador próprio, já em H.264 com os parâmetros de render.cena."""
+    from . import renderizador
+    if not renderizador.pronto():
+        raise RuntimeError("falta o Chromium do projeto: rode instalar-apps")
+    renderizador.renderizar(pasta / "index.html", mudo, 1080, 1920, duracao=total)
 
 
 def _duracao_wav(arq: Path) -> float:
@@ -284,9 +321,9 @@ def produzir(roteiro: dict, slug: str, obra: Path, narrar, pausa_padrao: float) 
         print(f"  conferência: {a}")
     (obra / "prancha-conferencia.json").write_text(json.dumps({k: v for k, v in rel.items() if k != "medidas"},
                                                               ensure_ascii=False, indent=1), encoding="utf-8")
-    print("desenhando a prancha (HyperFrames)")
+    print("desenhando a prancha")
     mudo = obra / "prancha-mudo.mp4"
-    renderizar(pasta, mudo)
+    renderizar(pasta, mudo, total)
     # narração contínua: cada fala seguida do silêncio até a próxima cena
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     narr = obra / "prancha-narracao.wav"
@@ -299,7 +336,7 @@ def produzir(roteiro: dict, slug: str, obra: Path, narrar, pausa_padrao: float) 
     subprocess.run(args + ["-filter_complex", filtros, "-map", "[s]", str(narr)], check=True)
     cena = obra / "cenas" / "prancha.mp4"
     subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(mudo), "-i", str(narr), "-map", "0:v", "-map", "1:a",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30",
+                    "-c:v", "copy",  # o vídeo já sai em H.264 final
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-t", f"{total:.3f}", str(cena)], check=True)
     return cena, [dur for _, dur in falas], [tuple(e) for e in rel["eventos"]]
 
@@ -325,11 +362,13 @@ def testar(caminho: Path) -> int:
     pr = json.loads(arquivo(slug).read_text(encoding="utf-8"))
     perfil = carregar_perfil()
     motor, voz, velocidade, idioma = _voz(roteiro, perfil)
+    if roteiro.get("prancha_passos") is None:  # a escolha do canal, como na produção
+        roteiro["prancha_passos"] = perfil.dados.get("prancha_passos")
     obra = config.OBRA / slug / roteiro.get("formato", "vertical")
     (obra / "audio").mkdir(parents=True, exist_ok=True)
     falas = []
     for i, c in enumerate(roteiro["cenas"], 1):
-        audio, palavras = narracao.narrar(c["texto"].strip(), motor, voz, velocidade, idioma, obra / "audio" / f"{i:02d}")
+        audio, palavras = narracao.fala_da_cena(roteiro, c, i, Path(caminho).parent, motor, voz, velocidade, idioma, obra)
         falas.append((palavras, _duracao_wav(audio) + float(c.get("pausa", 0.35))))
     try:
         d, total = dados(roteiro, pr, falas)

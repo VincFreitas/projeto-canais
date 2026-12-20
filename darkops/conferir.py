@@ -138,8 +138,9 @@ def alcance(roteiro: dict, textos: dict | None = None, perfil_dados: dict | None
     if len(titulo) > 100:
         achados.append({"nivel": "erro", "texto": "o título passa de 100 caracteres (limite do YouTube)"})
     final = (cenas[-1].get("texto", "") if cenas else "").lower()
-    from .palavra import gancho
-    sem_fala = perfil_dados is not None and gancho(perfil_dados) == "legenda"  # escolha do canal: convite só na legenda
+    from .palavra import SEM_CHAMADA, gancho
+    # escolha do canal: convite só na legenda (sem chamada falada ou fim em loop)
+    sem_fala = perfil_dados is not None and gancho(perfil_dados) in SEM_CHAMADA
     if not sem_fala and "?" not in final and not any(c in final for c in CHAMADAS):
         achados.append({"nivel": "aviso", "texto": "a última cena não convida a comentar ou mandar para alguém (envios contam muito no Reels)"})
     if textos:

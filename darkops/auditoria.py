@@ -111,7 +111,12 @@ def auditar(roteiro: dict, perfil_dados: dict | None = None) -> list[dict]:
     fim = falas[-1]
     from . import palavra
     gancho = palavra.gancho(perfil_dados) if perfil_dados is not None else palavra.GANCHO_PADRAO
-    if gancho == "legenda":
+    if gancho == "loop":  # a última frase emenda na primeira: sem ponto final e sem chamada falada
+        if re.search(r"[.!?…]\W*$", fim):
+            problemas.append({"parte": "cta", "nivel": "aviso",
+                              "texto": "fim em loop: a última frase precisa ficar incompleta e se completar com a "
+                                       "primeira frase do vídeo (sem ponto final)"})
+    elif gancho in palavra.SEM_CHAMADA:
         pass  # o canal escolheu fechar sem chamada falada
     elif gancho == "pergunta":
         if "?" not in fim:
@@ -131,8 +136,10 @@ def auditar(roteiro: dict, perfil_dados: dict | None = None) -> list[dict]:
     dados = perfil_dados or {}
     alvo_s = roteiro.get("duracao_alvo_s") or (dados.get("duracao_s") if dados.get("formato", "vertical") == "vertical"
                                                 else None)
+    from .narracao import falado, pronuncia_da_cena
     if alvo_s and roteiro.get("formato", "vertical") == "vertical" and roteiro.get("tipo") != "corte":
-        total = sum(len(f.split()) for f in falas)
+        # conta o que a voz fala de verdade: "1839" com pronúncia "mil oitocentos e trinta e nove" são 6 palavras
+        total = sum(len(falado(_fala(c), pronuncia_da_cena(roteiro, c))[0].split()) for c in cenas if _fala(c))
         velocidade = roteiro.get("velocidade") or dados.get("velocidade")
         estimado = total / palavras_por_segundo(velocidade)
         if estimado > alvo_s * TAMANHO_MAX:
@@ -153,6 +160,21 @@ def auditar(roteiro: dict, perfil_dados: dict | None = None) -> list[dict]:
         problemas.append({"parte": "texto", "nivel": "aviso",
                           "texto": "falta o \"ponto_de_vista\": em uma frase, a posição do canal sobre o assunto "
                                    "(o que ele defende, com base nos fatos), e use-a no fechamento"})
+
+    # 5. pronúncia: a troca que não acha o trecho na fala não muda nada (texto reescrito ou maiúscula diferente)
+    for dono, fonte, textos in [("roteiro", roteiro.get("pronuncia"), falas)] + \
+            [(f"cena {i}", c.get("pronuncia"), [_fala(c)]) for i, c in enumerate(cenas, 1) if "pronuncia" in c]:
+        if fonte is None:
+            continue
+        if not isinstance(fonte, dict):
+            problemas.append({"parte": "pronuncia", "nivel": "aviso",
+                              "texto": f"\"pronuncia\" ({dono}) precisa ser {{\"texto\": \"como falar\"}}"})
+            continue
+        perdidas = [k for k in map(str.strip, map(str, fonte)) if k and not any(falado(t, {k: "x"})[1] for t in textos)]
+        if perdidas:
+            problemas.append({"parte": "pronuncia", "nivel": "aviso",
+                              "texto": f"pronúncia sem uso ({dono}): {', '.join(perdidas[:5])} não aparece igual na "
+                                       "fala (confira maiúsculas e o trecho inteiro)"})
     return problemas
 
 
